@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { InvoiceResultCard } from "./InvoiceResultCard";
 import {
   Activity,
   AlertTriangle,
@@ -413,7 +414,7 @@ export function DashboardClient() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* محوّل المنشآت (يعرض اسم المنشأة الحقيقية أولاً + حسابات العرض الميداني) */}
+            {/* محوّل المنشآت */}
             <div className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs">
               <Building2 className="h-4 w-4 text-emerald-400" />
               <select
@@ -1057,12 +1058,12 @@ export function DashboardClient() {
               </div>
             )}
 
-            {/* الشاشة 4: قارئ الفواتير (AI) */}
+            {/* الشاشة 4: قارئ الفواتير (AI) — البطاقة التنفيذية العربية */}
             {activeTab === "scanner" && (
               <div className="grid gap-6 lg:grid-cols-12">
                 <form
                   onSubmit={handleUploadInvoice}
-                  className="rounded-2xl border border-slate-800 bg-slate-900 p-6 lg:col-span-6 space-y-5"
+                  className="rounded-2xl border border-slate-800 bg-slate-900 p-6 lg:col-span-5 space-y-5"
                 >
                   <div>
                     <h2 className="text-lg font-extrabold text-white">
@@ -1104,31 +1105,16 @@ export function DashboardClient() {
                   )}
                 </form>
 
-                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 lg:col-span-6">
+                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 lg:col-span-7">
                   {!parseResult ? (
                     <div className="flex h-full flex-col items-center justify-center py-12 text-center text-slate-400">
                       <CheckCircle2 className="h-10 w-10 text-slate-700" />
                       <p className="mt-3 text-sm font-bold text-slate-300">
-                        ستظهر هنا الترجمة العربية الدقيقة وتفصيل الأصناف وتنبيهات ارتفاع الأسعار
+                        ستظهر هنا بطاقة الفاتورة التنفيذية المترجمة للعربية مع جدول الأصناف والضريبة
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <span className="font-extrabold text-emerald-400">
-                          ✅ تم تحليل الفاتورة وحفظها في Supabase
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          المعادل: ${String(parseResult.total_usd || 0)}
-                        </span>
-                      </div>
-                      <pre
-                        className="max-h-96 overflow-auto rounded-xl bg-slate-950 p-4 text-left text-xs text-emerald-300"
-                        dir="ltr"
-                      >
-                        {JSON.stringify(parseResult.parsed, null, 2)}
-                      </pre>
-                    </div>
+                    <InvoiceResultCard result={parseResult} />
                   )}
                 </div>
               </div>
