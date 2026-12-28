@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -56,6 +56,14 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
   const [wastePct, setWastePct] = useState(7);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [showVideoModal, setShowVideoModal] = useState(false);
+  const [showStickyCta, setShowStickyCta] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowStickyCta(window.scrollY > 520);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const monthlySalesLocal = Math.round(monthlySalesUsd * country.usdRate);
   const deliveryLeakLocal = Math.round(monthlySalesLocal * (deliveryShare / 100) * 0.12);
@@ -543,29 +551,38 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
       </section>
 
-      {/* التذييل */}
-      <footer className="border-t border-slate-900 px-4 py-8 text-center text-xs text-slate-500 space-y-2">
+      {/* التذييل مع روابط الخصوصية والشروط المطلوبة لـ Meta Ads وGoogle */}
+      <footer className="border-t border-slate-900 px-4 py-8 text-center text-xs text-slate-500 space-y-3">
         <p className="font-bold text-slate-300">Mizan AI — المدير المالي الذكي ورادار حماية الكاش (23 دولة)</p>
+        <div className="flex items-center justify-center gap-4 text-slate-400">
+          <Link href="/privacy" className="hover:text-emerald-400 underline">سياسة الخصوصية</Link>
+          <span>•</span>
+          <Link href="/terms" className="hover:text-emerald-400 underline">شروط الاستخدام</Link>
+          <span>•</span>
+          <Link href={`/billing?country=${country.code}`} className="hover:text-emerald-400 underline">الباقات والاشتراك</Link>
+        </div>
         <p>جميع الحقوق محفوظة © {new Date().getFullYear()} Kian Solutions</p>
       </footer>
 
-      {/* شريط تحويل سفلي ثابت للجوال فقط */}
-      <div className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-800 bg-slate-950/95 p-2.5 backdrop-blur-lg md:hidden">
-        <div className="flex gap-2">
-          <Link
-            href="/start"
-            className="flex-1 rounded-xl bg-emerald-500 py-3 text-center text-xs font-extrabold text-slate-950"
-          >
-            افتح حسابك مجاناً (14 يوم)
-          </Link>
-          <Link
-            href="/demo"
-            className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-bold text-white"
-          >
-            الديمو الحي
-          </Link>
+      {/* شريط تحويل سفلي ذكي للجوال: يظهر فقط بعد التمرير للأسفل لتجنب تكرار زر الـ Hero */}
+      {showStickyCta && (
+        <div className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-800 bg-slate-950/95 p-2.5 backdrop-blur-lg md:hidden">
+          <div className="flex gap-2">
+            <Link
+              href="/start"
+              className="flex-1 rounded-xl bg-emerald-500 py-3 text-center text-xs font-extrabold text-slate-950"
+            >
+              افتح حسابك مجاناً (14 يوم)
+            </Link>
+            <Link
+              href="/demo"
+              className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-bold text-white"
+            >
+              الديمو الحي
+            </Link>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* نافذة الفيديو عند تفعيل PROMO_VIDEO_URL */}
       {showVideoModal && PROMO_VIDEO_URL && (
