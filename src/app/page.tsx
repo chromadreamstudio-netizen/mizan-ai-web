@@ -1,40 +1,16 @@
 import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
-import { createClient } from "@supabase/supabase-js";
-import { getCountryProfile } from "@/config/countries";
+import { DEFAULT_COUNTRY_CODE } from "@/config/countries";
 import { LandingInteractive } from "@/components/LandingInteractive";
 
-async function GeoLandingLoader() {
-  const cookieStore = await cookies();
-  const headerStore = await headers();
+async function GeoLanding() {
+  const [hdrs, cks] = await Promise.all([headers(), cookies()]);
+  const code =
+    hdrs.get("x-mizan-country") ||
+    cks.get("mizan_country")?.value ||
+    DEFAULT_COUNTRY_CODE;
 
-  const countryCode =
-    headerStore.get("x-mizan-country") ||
-    cookieStore.get("mizan_country")?.value ||
-    "TR";
-
-  const country = getCountryProfile(countryCode);
-  let liveUsdRate = country.usdRate;
-
-  try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (supabaseUrl && supabaseAnon && country.currencyCode !== "USD") {
-      const sb = createClient(supabaseUrl, supabaseAnon);
-      const { data } = await sb
-        .from("exchange_rates")
-        .select("usd_rate, parallel_usd_rate")
-        .eq("currency_code", country.currencyCode)
-        .limit(1);
-      if (data && data[0]) {
-        liveUsdRate = Number(data[0].parallel_usd_rate || data[0].usd_rate || country.usdRate);
-      }
-    }
-  } catch {
-    // استخدام السعر الاحتياطي من countries.ts تلقائياً عند أي انقطاع
-  }
-
-  return <LandingInteractive country={country} liveUsdRate={liveUsdRate} />;
+  return <LandingInteractive initialCountryCode={code.toUpperCase()} />;
 }
 
 export default function HomePage() {
@@ -42,11 +18,11 @@ export default function HomePage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-slate-950 text-emerald-400 font-bold">
-          جاري تهيئة Mizan AI حسب دولتك وعملتك...
+          جاري تجهيز Mizan AI حسب دولتك...
         </div>
       }
     >
-      <GeoLandingLoader />
+      <GeoLanding />
     </Suspense>
   );
 }
