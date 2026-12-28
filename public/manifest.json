@@ -1,0 +1,18 @@
+{
+  "name": "Mizan AI — المدير المالي الذكي",
+  "short_name": "Mizan AI",
+  "description": "المدير المالي الذكي ورادار كشف النزيف وتوزيع الكاش عبر واتساب",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 
@@ -8,10 +8,22 @@ const cairo = Cairo({
   variable: "--font-cairo",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  themeColor: "#020617",
+};
+
 export const metadata: Metadata = {
-  title: "Mizan AI | المدير المالي الذكي ورادار كشف النزيف للمشاريع الصغيرة",
+  title: "Mizan AI | المدير المالي الذكي ورادار كشف النزيف للمشاريع",
   description:
-    "حوّل فواتيرك ومبيعاتك اليومية على واتساب إلى لوحة مدير مالي تكشف الهدر، تفصل الضريبة، وتحمي الكاش في 22 دولة عربية وتركيا.",
+    "المدير المالي الذكي عبر واتساب (Mizan CFO): يترجم فواتير الموردين، يفصل الضريبة، يوزّع كاش الليلة، ويوقف نزيف الأرباح في 23 دولة.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
 };
 
 export default function RootLayout({

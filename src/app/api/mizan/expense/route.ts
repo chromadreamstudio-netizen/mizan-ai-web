@@ -1,26 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getApiConfig, verifyBusinessAccess } from "@/lib/auth-server";
 
 export async function POST(request: NextRequest) {
-  const apiUrl = (process.env.MIZAN_API_URL || "http://138.2.158.153:8090").replace(/\/$/, "");
-  const secret = process.env.MIZAN_API_SECRET || "";
+  const body = await request.json();
+  const guard = await verifyBusinessAccess(body.business_id, request.headers.get("authorization"), { allowDemo: false });
+  if (!guard.ok) {
+    return NextResponse.json({ error: guard.error }, { status: guard.status });
+  }
 
+  const { apiUrl, secret } = getApiConfig();
   try {
-    const body = await request.json();
     const res = await fetch(`${apiUrl}/api/v1/expenses`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-mizan-secret": secret,
-      },
+      headers: { "Content-Type": "application/json", "x-mizan-secret": secret },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(12000),
     });
     const data = await res.json();
     return NextResponse.json(data, { status: res.status });
   } catch (err) {
-    return NextResponse.json(
-      { error: "تعذر حفظ المصروف أو السحب الشخصي", details: err instanceof Error ? err.message : String(err) },
-      { status: 502 }
-    );
+    return NextResponse.json({ error: "تعذر تسجيل المصروف", details: String(err) }, { status: 502 });
   }
 }

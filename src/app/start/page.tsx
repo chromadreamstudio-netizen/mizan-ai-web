@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { ArrowRight, Building2, CheckCircle2, Lock, ShieldCheck, Smartphone } from "lucide-react";
 import { COUNTRY_LIST, getCountryProfile } from "@/config/countries";
@@ -14,13 +14,18 @@ function getSupabaseBrowser() {
   );
 }
 
-export default function StartPage() {
+function StartContent() {
   const router = useRouter();
-  const [mode, setMode] = useState<"register" | "login">("register");
+  const searchParams = useSearchParams();
+  const initialMode = searchParams.get("mode") === "login" ? "login" : "register";
+  const isSetupOnly = searchParams.get("step") === "setup";
+
+  const [mode, setMode] = useState<"register" | "login">(initialMode);
+  const [googleToken, setGoogleToken] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // بيانات التسجيل والدخول
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [ownerName, setOwnerName] = useState("");
@@ -28,17 +33,47 @@ export default function StartPage() {
   const [businessType, setBusinessType] = useState("restaurant");
   const [countryCode, setCountryCode] = useState("TR");
 
-  // الثوابت المالية الأولية
-  const [monthlyRent, setMonthlyRent] = useState("45000");
-  const [monthlyPayroll, setMonthlyPayroll] = useState("90000");
-  const [monthlyOverhead, setMonthlyOverhead] = useState("15000");
-  const [ownerSalary, setOwnerSalary] = useState("30000");
-  const [cashReserve, setCashReserve] = useState("150000");
+  const [monthlyRent, setMonthlyRent] = useState("");
+  const [monthlyPayroll, setMonthlyPayroll] = useState("");
+  const [monthlyOverhead, setMonthlyOverhead] = useState("");
+  const [ownerSalary, setOwnerSalary] = useState("");
+  const [cashReserve, setCashReserve] = useState("");
   const [ownerWhatsapp, setOwnerWhatsapp] = useState("");
   const [cashierName, setCashierName] = useState("");
   const [cashierWhatsapp, setCashierWhatsapp] = useState("");
 
+  useEffect(() => {
+    const match = document.cookie.match(/(?:^|;\s*)mizan_country=([^;]+)/);
+    if (match?.[1]) setCountryCode(match[1].toUpperCase());
+
+    if (isSetupOnly) {
+      const sb = getSupabaseBrowser();
+      sb.auth.getSession().then(({ data }) => {
+        if (data.session?.access_token) {
+          setGoogleToken(data.session.access_token);
+          const metaName = data.session.user.user_metadata?.full_name || data.session.user.user_metadata?.name || "";
+          if (metaName) setOwnerName(metaName);
+        }
+      });
+    }
+  }, [isSetupOnly]);
+
   const country = getCountryProfile(countryCode);
+
+  async function handleGoogleLogin() {
+    setGoogleLoading(true);
+    setError("");
+    try {
+      const sb = getSupabaseBrowser();
+      const { error: oauthErr } = await sb.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (oauthErr) setError("تعذر بدء الدخول بحساب Google. تأكد من تفعيل Google في إعدادات Supabase.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -50,67 +85,76 @@ export default function StartPage() {
         email: email.trim().toLowerCase(),
         password,
       });
-      if (authErr || !data.user) {
+      if (authErr || !data.session) {
         setError("بيانات الدخول غير صحيحة؛ تأكد من البريد الإلكتروني وكلمة المرور.");
         return;
       }
-      const { data: bizList } = await sb
-        .from("businesses")
-        .select("id")
-        .eq("owner_id", data.user.id)
-        .limit(1);
-
-      if (bizList && bizList[0]) {
-        router.push(`/dashboard?biz=${bizList[0].id}`);
+      const res = await fetch("/api/mizan/my-businesses", {
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+      });
+      const json = await res.json();
+      if (json.businesses?.length > 0) {
+        router.push(`/dashboard?biz=${json.businesses[0].id}`);
       } else {
-        setError("تم تسجيل الدخول ولكن لا توجد منشأة مرتبطة بهذا الحساب بعد.");
+        setGoogleToken(data.session.access_token);
+        setMode("register");
       }
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleRegister(e: React.FormEvent) {
+  async function handleRegisterOrSetup(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError("");
+    const payload = {
+      owner_name: ownerName,
+      business_name: businessName,
+      business_type: businessType,
+      country_code: country.code,
+      base_currency: country.currencyCode,
+      dual_usd_tracking: country.dualUsdTracking,
+      vat_rate: country.defaultVatRate,
+      labor_load_factor: country.laborLoadFactor,
+      monthly_rent: Number(monthlyRent || 0),
+      monthly_fixed_overhead: Number(monthlyOverhead || 0),
+      monthly_payroll_base: Number(monthlyPayroll || 0),
+      owner_monthly_salary: Number(ownerSalary || 0),
+      current_cash_reserve: Number(cashReserve || 0),
+      whatsapp_owner_phone: ownerWhatsapp,
+      cashier_name: cashierName,
+      cashier_whatsapp_phone: cashierWhatsapp,
+    };
+
     try {
+      if (googleToken) {
+        const res = await fetch("/api/mizan/setup-business", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${googleToken}` },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json.detail || json.error || "تعذر تأسيس المنشأة.");
+          return;
+        }
+        router.push(`/dashboard?biz=${json.business_id}`);
+        return;
+      }
+
       const res = await fetch("/api/mizan/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          password,
-          owner_name: ownerName,
-          business_name: businessName,
-          business_type: businessType,
-          country_code: country.code,
-          base_currency: country.currencyCode,
-          dual_usd_tracking: country.dualUsdTracking,
-          vat_rate: country.defaultVatRate,
-          labor_load_factor: country.laborLoadFactor,
-          monthly_rent: Number(monthlyRent || 0),
-          monthly_fixed_overhead: Number(monthlyOverhead || 0),
-          monthly_payroll_base: Number(monthlyPayroll || 0),
-          owner_monthly_salary: Number(ownerSalary || 0),
-          current_cash_reserve: Number(cashReserve || 0),
-          whatsapp_owner_phone: ownerWhatsapp,
-          cashier_name: cashierName,
-          cashier_whatsapp_phone: cashierWhatsapp,
-        }),
+        body: JSON.stringify({ email, password, ...payload }),
       });
       const json = await res.json();
       if (!res.ok) {
         setError(json.detail || json.error || "تعذر إنشاء الحساب.");
         return;
       }
-
-      // تسجيل دخول تلقائي للمالك ثم نقله مباشرة للوحة تحكمه الحقيقية
       const sb = getSupabaseBrowser();
-      await sb.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
+      await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
       router.push(`/dashboard?biz=${json.business_id}`);
     } catch {
       setError("تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.");
@@ -120,44 +164,73 @@ export default function StartPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 px-4 py-10">
+    <div className="min-h-screen bg-slate-950 text-slate-100 px-4 py-8">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center gap-2">
+            <div className="h-9 w-32 overflow-hidden rounded-lg border border-slate-800 bg-[#050b18]">
+              <img src="/logo.jpg" alt="Mizan AI" className="h-full w-full object-cover object-center scale-125" />
+            </div>
+          </Link>
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
           >
             <ArrowRight className="h-3.5 w-3.5" />
-            العودة للرئيسية
+            الرئيسية
           </Link>
-          <span className="text-sm font-extrabold text-emerald-400">Mizan AI — تجربة 14 يوماً مجاناً</span>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8 shadow-2xl">
-          <div className="mb-6 flex gap-2 rounded-xl bg-slate-950 p-1.5">
-            <button
-              onClick={() => {
-                setMode("register");
-                setError("");
-              }}
-              className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${
-                mode === "register" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              تأسيس منشأة جديدة (60 ثانية)
-            </button>
-            <button
-              onClick={() => {
-                setMode("login");
-                setError("");
-              }}
-              className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${
-                mode === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              تسجيل الدخول لمنشأتك
-            </button>
-          </div>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-8 shadow-2xl">
+          {!googleToken && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={googleLoading}
+                className="mb-5 flex w-full items-center justify-center gap-3 rounded-xl bg-white py-3 text-sm font-extrabold text-slate-950 hover:bg-slate-100 transition disabled:opacity-60"
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z" />
+                  <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z" />
+                  <path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10.1 0 12s.4 3.8 1.2 5.4l4-3.1z" />
+                  <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9z" />
+                </svg>
+                {googleLoading ? "جاري التحويل إلى Google..." : "المتابعة بحساب Google بضغطة واحدة"}
+              </button>
+
+              <div className="mb-5 flex items-center gap-3 text-xs text-slate-500">
+                <div className="h-px flex-1 bg-slate-800" />
+                <span>أو عبر البريد الإلكتروني</span>
+                <div className="h-px flex-1 bg-slate-800" />
+              </div>
+
+              <div className="mb-6 flex gap-2 rounded-xl bg-slate-950 p-1.5">
+                <button
+                  onClick={() => { setMode("register"); setError(""); }}
+                  className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${
+                    mode === "register" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  حساب جديد (14 يوماً مجاناً)
+                </button>
+                <button
+                  onClick={() => { setMode("login"); setError(""); }}
+                  className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${
+                    mode === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  تسجيل الدخول
+                </button>
+              </div>
+            </>
+          )}
+
+          {googleToken && (
+            <div className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs font-bold text-emerald-300">
+              ✅ تم توثيق حسابك بنجاح! أضف بيانات مشروعك في 60 ثانية لفتح لوحة المدير المالي الخاصة بك.
+            </div>
+          )}
 
           {error && (
             <div className="mb-5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-300">
@@ -165,7 +238,7 @@ export default function StartPage() {
             </div>
           )}
 
-          {mode === "login" ? (
+          {mode === "login" && !googleToken ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <label className="block space-y-1.5 text-xs">
                 <span className="text-slate-300">البريد الإلكتروني</span>
@@ -197,12 +270,11 @@ export default function StartPage() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleRegister} className="space-y-5">
-              {/* بيانات المنشأة */}
+            <form onSubmit={handleRegisterOrSetup} className="space-y-5">
               <div className="space-y-3">
                 <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
                   <Building2 className="h-4 w-4 text-emerald-400" />
-                  1. بيانات حسابك ومنشأتك
+                  1. بيانات حسابك ومشروعك
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-2 text-xs">
                   <label className="space-y-1">
@@ -221,7 +293,7 @@ export default function StartPage() {
                       required
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder="مثال: مطعم الشام — بورصة"
+                      placeholder="مثال: مطعم الشام"
                       className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
                     />
                   </label>
@@ -247,126 +319,86 @@ export default function StartPage() {
                       className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
                     >
                       <option value="restaurant">مطعم / كافيه / حلويات</option>
-                      <option value="retail">متجر / تجارة وتجزئة</option>
+                      <option value="retail">متجر / سوبرماركت / تجزئة</option>
                       <option value="clinic">عيادة / مركز تجميل / صيدلية</option>
                       <option value="workshop">ورشة / مصنع صغير</option>
                     </select>
                   </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">البريد الإلكتروني</span>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="owner@domain.com"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">كلمة المرور (6 أحرف+)</span>
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                    />
-                  </label>
+                  {!googleToken && (
+                    <>
+                      <label className="space-y-1">
+                        <span className="text-slate-300">البريد الإلكتروني</span>
+                        <input
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="owner@domain.com"
+                          className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-slate-300">كلمة المرور (6 أحرف+)</span>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
+                        />
+                      </label>
+                    </>
+                  )}
                 </div>
               </div>
 
-              {/* الثوابت المالية لحساب الصناديق الـ 4 */}
               <div className="space-y-3 border-t border-slate-800 pt-4">
                 <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
                   <ShieldCheck className="h-4 w-4 text-amber-400" />
-                  2. المصاريف الشهرية التقريبية بـ ({country.currencyCode})
+                  2. المصاريف الشهرية التقريبية بـ ({country.currencyCode}) — قابلة للتعديل لاحقاً
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-3 text-xs">
                   <label className="space-y-1">
                     <span className="text-slate-300">الإيجار الشهري</span>
-                    <input
-                      type="number"
-                      value={monthlyRent}
-                      onChange={(e) => setMonthlyRent(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <input type="number" placeholder="0" value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-slate-300">إجمالي الرواتب الأساسية</span>
-                    <input
-                      type="number"
-                      value={monthlyPayroll}
-                      onChange={(e) => setMonthlyPayroll(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <span className="text-slate-300">إجمالي الرواتب</span>
+                    <input type="number" placeholder="0" value={monthlyPayroll} onChange={(e) => setMonthlyPayroll(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-slate-300">كهرباء / غاز / ثابتة</span>
-                    <input
-                      type="number"
-                      value={monthlyOverhead}
-                      onChange={(e) => setMonthlyOverhead(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <span className="text-slate-300">فواتير ثابتة (كهرباء/غاز)</span>
+                    <input type="number" placeholder="0" value={monthlyOverhead} onChange={(e) => setMonthlyOverhead(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                   <label className="space-y-1">
                     <span className="text-slate-300">راتبك الشخصي الشهري</span>
-                    <input
-                      type="number"
-                      value={ownerSalary}
-                      onChange={(e) => setOwnerSalary(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <input type="number" placeholder="0" value={ownerSalary} onChange={(e) => setOwnerSalary(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                   <label className="space-y-1 sm:col-span-2">
-                    <span className="text-slate-300">الكاش الاحتياطي الحالي (لحساب أيام الأمان)</span>
-                    <input
-                      type="number"
-                      value={cashReserve}
-                      onChange={(e) => setCashReserve(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <span className="text-slate-300">الكاش الاحتياطي الحالي بالخزنة</span>
+                    <input type="number" placeholder="0" value={cashReserve} onChange={(e) => setCashReserve(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                 </div>
               </div>
 
-              {/* ربط واتساب وعزل الصلاحيات */}
               <div className="space-y-3 border-t border-slate-800 pt-4">
                 <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
                   <Smartphone className="h-4 w-4 text-sky-400" />
-                  3. ربط واتساب وعزل صلاحيات الموظف (اختياري)
+                  3. ربط واتساب Mizan CFO وعزل الكاشير (اختياري)
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-3 text-xs">
                   <label className="space-y-1">
                     <span className="text-slate-300">واتساب المالك (بالرمز الدولي)</span>
-                    <input
-                      value={ownerWhatsapp}
-                      onChange={(e) => setOwnerWhatsapp(e.target.value)}
-                      placeholder="905XXXXXXXXX"
-                      dir="ltr"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <input value={ownerWhatsapp} onChange={(e) => setOwnerWhatsapp(e.target.value)} placeholder="905XXXXXXXXX" dir="ltr" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-slate-300">اسم الكاشير / الموظف</span>
-                    <input
-                      value={cashierName}
-                      onChange={(e) => setCashierName(e.target.value)}
-                      placeholder="مسؤول المشتريات"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <span className="text-slate-300">اسم الكاشير</span>
+                    <input value={cashierName} onChange={(e) => setCashierName(e.target.value)} placeholder="مسؤول المشتريات" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                   <label className="space-y-1">
                     <span className="text-slate-300">واتساب الكاشير (إدخال فقط)</span>
-                    <input
-                      value={cashierWhatsapp}
-                      onChange={(e) => setCashierWhatsapp(e.target.value)}
-                      placeholder="905XXXXXXXXX"
-                      dir="ltr"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
+                    <input value={cashierWhatsapp} onChange={(e) => setCashierWhatsapp(e.target.value)} placeholder="905XXXXXXXXX" dir="ltr" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
                   </label>
                 </div>
               </div>
@@ -377,17 +409,25 @@ export default function StartPage() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
               >
                 <CheckCircle2 className="h-5 w-5" />
-                {loading ? "جاري تأسيس منشأتك المشفرة..." : "أنشئ منشأتي وافتح لوحة المدير المالي الآن"}
+                {loading ? "جاري تجهيز حسابك الخاص المشفر..." : "أنشئ منشأتي وافتح لوحة المدير المالي"}
               </button>
 
               <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
                 <Lock className="h-3.5 w-3.5 text-emerald-400" />
-                بياناتك معزولة ومشفرة 100% — تجربة كاملة مجانية لمدة 14 يوماً بدون بطاقة.
+                بياناتك معزولة بالكامل بحسابك الخاص — لا يراها أحد غيرك.
               </p>
             </form>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+export default function StartPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+      <StartContent />
+    </Suspense>
   );
 }
