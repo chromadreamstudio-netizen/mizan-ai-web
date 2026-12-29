@@ -12,6 +12,7 @@ import {
   Globe,
   Lock,
   MessageCircle,
+  Mic,
   Play,
   ShieldAlert,
   ShieldCheck,
@@ -24,7 +25,6 @@ import {
 import { COUNTRY_LIST, formatMoney, getCountryProfile } from "@/config/countries";
 import { WhatsappMotionDemo } from "./WhatsappMotionDemo";
 
-// عند إنتاج فيديو تعريفي في Google Flow احفظه في public/promo.mp4 أو ضع رابط YouTube Embed هنا
 const PROMO_VIDEO_URL = "";
 
 const FAQS = [
@@ -33,16 +33,16 @@ const FAQS = [
     a: "لا، هو شريكك المالي اليومي الذي يكملهما. المحاسب القانوني يعمل لأوراق الضرائب آخر الشهر، والكاشير يسجل المبيعات فقط؛ أما Mizan AI فيحمي جيبك كل ليلة ويكشف لك الهدر وزيادات الموردين وعمولات التوصيل قبل فوات الأوان.",
   },
   {
-    q: "هل أحتاج خبرة محاسبية أو كمبيوتر لاستخدامه؟",
-    a: "إطلاقاً. صُمم ليعمل من جوالك عبر واتساب (Mizan CFO) وتطبيق ويب عربي بسيط: صوّر الفاتورة أو أرسل رقم مبيعات اليوم، وخلال ثوانٍ تصلك خلاصة واضحة بالألوان (أحمر للخطر وأخضر للربح الحر).",
+    q: "لا أملك وقتاً للكتابة آخر الليل، هل فعلاً يعمل بالصوت؟",
+    a: "نعم — بفضل ميزة المدير المالي الصوتي (Voice-to-CFO)، اضغط زر الميكروفون في واتساب 5 ثوانٍ وقل: «بعنا اليوم 20 ألف كاش و5 آلاف بطاقة وسحبت 1500»، فيفهم لهجتك ويسجل الأرقام ويرد عليك بتوزيع الصناديق الـ 4 خلال 6 ثوانٍ.",
   },
   {
     q: "هل سيرى الكاشير أو الموظفون أرباحي الحقيقية؟",
-    a: "مستحيل. النظام يعزل الصلاحيات 100%: الكاشير يرسل صور الفواتير وإغلاق المبيعات فقط ويستلم رسالة «تم الاستلام»، بينما تقارير الأرباح والـ 4 صناديق وتنبيهات النزيف تصل إلى رقم المالك وحده.",
+    a: "مستحيل. النظام يعزل الصلاحيات 100%: الكاشير يرسل صور الفواتير والمبيعات فقط ويستلم رسالة «تم الاستلام»، بينما شلال الأرباح والصناديق الـ 4 وتنبيهات النزيف تصل إلى هاتف المالك وحده.",
   },
   {
     q: "كيف أضمن خصوصية أرقام ومستندات مشروعي؟",
-    a: "لكل عميل حساب مشفّر ومعزول بالكامل (الدخول عبر Google أو البريد الإلكتروني) مع سياسات أمان RLS على مستوى قاعدة البيانات، لا يمكن لأي مستخدم آخر الاطلاع على أي رقم يخص منشأتك.",
+    a: "لكل عميل حساب مشفّر ومعزول بالكامل (دخول عبر Google أو البريد الإلكتروني) مع سياسات أمان RLS على مستوى قاعدة البيانات؛ لا يمكن لأي مستخدم آخر الاطلاع على أي رقم يخص منشأتك.",
   },
 ];
 
@@ -50,7 +50,6 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
   const [countryCode, setCountryCode] = useState(initialCountryCode);
   const country = getCountryProfile(countryCode);
 
-  // حاسبة صدمة اليوم الـ 90
   const [monthlySalesUsd, setMonthlySalesUsd] = useState(18000);
   const [deliveryShare, setDeliveryShare] = useState(35);
   const [wastePct, setWastePct] = useState(7);
@@ -79,7 +78,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-24 md:pb-12">
-      {/* 1. الشريط العلوي المتجاوب 100% مع الجوال بدون تكسير */}
+      {/* 1. الشريط العلوي المتجاوب مع الجوال */}
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 py-2.5">
           <Link href="/" className="flex items-center gap-2 shrink-0">
@@ -88,17 +87,15 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
             </div>
           </Link>
 
-          {/* روابط الإبحار للشاشات المتوسطة والكبيرة */}
           <nav className="hidden lg:flex items-center gap-6 text-xs font-bold text-slate-300">
             <a href="#pain" className="hover:text-emerald-400 transition">لماذا تخسر؟</a>
-            <a href="#mizan-cfo" className="hover:text-emerald-400 transition">واتساب Mizan CFO</a>
+            <a href="#weapons" className="hover:text-emerald-400 transition">شلال الأرباح والصوت</a>
             <a href="#how" className="hover:text-emerald-400 transition">كيف يعمل؟</a>
             <a href="#calculator" className="hover:text-emerald-400 transition">احسب نزيفك</a>
             <a href="#pricing" className="hover:text-emerald-400 transition">الباقات</a>
             <a href="#faq" className="hover:text-emerald-400 transition">أسئلة شائعة</a>
           </nav>
 
-          {/* أدوات التحكم الواضحة على الجوال والكمبيوتر */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] sm:text-xs">
               <Globe className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
@@ -132,23 +129,28 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
           </div>
         </div>
 
-        {/* شريط إبحار سريع خاص بالجوال */}
         <div className="flex lg:hidden gap-2 overflow-x-auto border-t border-slate-900 px-3 py-2 text-[11px] font-bold text-slate-300">
+          <a href="#weapons" className="shrink-0 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-emerald-300">🎙️ واتساب الصوتي</a>
           <a href="#pain" className="shrink-0 rounded-lg bg-slate-900 px-3 py-1">لماذا تخسر؟</a>
-          <a href="#mizan-cfo" className="shrink-0 rounded-lg bg-slate-900 px-3 py-1 text-emerald-300">واتساب Mizan CFO</a>
           <a href="#calculator" className="shrink-0 rounded-lg bg-slate-900 px-3 py-1">احسب نزيفك</a>
-          <a href="#pricing" className="shrink-0 rounded-lg bg-slate-900 px-3 py-1 text-amber-300">الباقات والاشتراك</a>
-          <Link href="/demo" className="shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-emerald-300">الديمو الحي</Link>
+          <a href="#pricing" className="shrink-0 rounded-lg bg-slate-900 px-3 py-1 text-amber-300">الباقات</a>
+          <Link href="/demo" className="shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1 text-white">الديمو الحي</Link>
         </div>
       </header>
 
-      {/* 2. القسم الافتتاحي (Hero) — يصيب الألم ويُظهر الحل والربحية فوراً */}
+      {/* 2. القسم الافتتاحي (Hero) */}
       <section id="mizan-cfo" className="relative overflow-hidden border-b border-slate-900 px-4 pt-8 pb-14 sm:pt-14 sm:pb-20">
         <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-300">
-              <span>{country.flag}</span>
-              <span>{country.heroBadge}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-300">
+                <span>{country.flag}</span>
+                <span>{country.heroBadge}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[11px] font-extrabold text-amber-300">
+                <Mic className="h-3.5 w-3.5" />
+                جديد: سجّل يومك برسالة صوتية 5 ثوانٍ!
+              </span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.2] text-white">
@@ -159,10 +161,10 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
             </h1>
 
             <p className="text-sm sm:text-lg leading-relaxed text-slate-300">
-              <strong className="text-white">Mizan AI</strong> هو <strong className="text-emerald-400">مديرك المالي الذكي عبر واتساب (Mizan CFO)</strong> لأصحاب المطاعم والمحلات. لا برامج محاسبة معقدة ولا جداول إكسل — {country.heroPainLine}
+              <strong className="text-white">Mizan AI</strong> هو{" "}
+              <strong className="text-emerald-400">مديرك المالي الصوتي عبر واتساب (Mizan CFO)</strong> لأصحاب المطاعم والمحلات. بلا محاسبة معقدة ولا جداول إكسل — {country.heroPainLine}
             </p>
 
-            {/* القيمة الملموسة في 3 نقاط */}
             <ul className="space-y-2.5 text-xs sm:text-sm text-slate-200">
               {country.painPoints.map((pt, i) => (
                 <li key={i} className="flex items-start gap-2.5">
@@ -172,7 +174,6 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
               ))}
             </ul>
 
-            {/* أزرار التحويل الأساسية الواضحة على الجوال */}
             <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-2">
               <Link
                 href="/start"
@@ -188,7 +189,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
                 className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-900 px-6 py-4 text-sm font-bold text-white hover:border-emerald-500/60 transition"
               >
                 <Play className="h-4 w-4 text-emerald-400" />
-                شاهد الداش بورد التجريبية الآن
+                جرّب شلال الأرباح والداش بورد الآن
               </Link>
 
               <Link
@@ -200,15 +201,14 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
               </Link>
             </div>
 
-            {/* أرقام الأثر الحقيقي */}
             <div className="grid grid-cols-3 gap-2.5 pt-3">
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-center">
                 <p className="text-lg sm:text-2xl font-extrabold text-emerald-400">+18%</p>
                 <p className="text-[10px] sm:text-xs text-slate-400">متوسط استرداد الأرباح الضائعة</p>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-center">
-                <p className="text-lg sm:text-2xl font-extrabold text-amber-300">8 ثوانٍ</p>
-                <p className="text-[10px] sm:text-xs text-slate-400">لقراءة وترجمة فاتورة المورد</p>
+                <p className="text-lg sm:text-2xl font-extrabold text-amber-300">5 ثوانٍ</p>
+                <p className="text-[10px] sm:text-xs text-slate-400">إغلاق اليوم برسالة صوتية</p>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-center">
                 <p className="text-lg sm:text-2xl font-extrabold text-sky-400">100%</p>
@@ -217,7 +217,6 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
             </div>
           </div>
 
-          {/* موشن جرافيك: محاكي واتساب Mizan CFO الحي */}
           <div className="lg:col-span-5">
             <div className="mb-3 text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-[11px] font-bold text-emerald-300 border border-slate-800">
@@ -230,8 +229,77 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
       </section>
 
-      {/* 3. قسم الألم والتحول: لماذا تخسر المشاريع المزدحمة؟ (قبل ميزان vs بعد ميزان) */}
-      <section id="pain" className="mx-auto max-w-7xl px-4 py-14 space-y-8">
+      {/* 3. قسم الأسلحة الـ 3 التي لا تُقهر (Voice-to-CFO + شلال الأرباح + مواجهة المورد) */}
+      <section id="weapons" className="mx-auto max-w-7xl px-4 py-14 space-y-8">
+        <div className="mx-auto max-w-3xl text-center space-y-2.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-extrabold text-emerald-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            لماذا يلتزم أصحاب المشاريع بـ Mizan AI يومياً؟
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
+            3 أدوات ذكية تحوّل فوضى الدرج إلى ربح صافي واضح
+          </h2>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          {/* السلاح 1: المدير المالي الصوتي */}
+          <div className="rounded-3xl border border-emerald-500/35 bg-gradient-to-b from-emerald-500/10 to-slate-950 p-6 space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2 text-emerald-300 font-extrabold text-xs">
+              <Mic className="h-4 w-4" />
+              1. المدير المالي الصوتي (Voice-to-CFO)
+            </div>
+            <h3 className="text-lg font-extrabold text-white">تحدّث لواتساب 5 ثوانٍ وأنت تقود للبيت</h3>
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-300">
+              بلا كتابة ولا شاشات! أرسل رسالة صوتية بلهجتك: <em>«بعنا اليوم 19 ألف كاش و6 آلاف بطاقة وسحبت 1200»</em>، فيسجلها النظام تلقائياً ويرد لك ببطاقة الصناديق الأربعة فوراً.
+            </p>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 text-[11px] text-emerald-200 space-y-1">
+              <p className="font-bold text-white">🎙️ رسالة صوتية (0:05) ← رد فوري خلال 6 ثوانٍ</p>
+              <p className="text-slate-400">يفصل المبيعات عن السحوبات والمصاريف الطارئة تلقائياً.</p>
+            </div>
+          </div>
+
+          {/* السلاح 2: شلال الأرباح التنفيذي */}
+          <div className="rounded-3xl border border-sky-500/35 bg-gradient-to-b from-sky-500/10 to-slate-950 p-6 space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-sky-500/15 px-3 py-2 text-sky-300 font-extrabold text-xs">
+              <TrendingUp className="h-4 w-4" />
+              2. شلال الأرباح (Top Line → Net Profit)
+            </div>
+            <h3 className="text-lg font-extrabold text-white">شاهد رحلة كل عملة من الكاشير إلى جيبك</h3>
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-300">
+              لوحة بصرية تفاعلية تعرض انتقالك من <strong>إجمالي المبيعات</strong> إلى <strong>مجمل الربح (Gross Profit)</strong> ثم <strong>EBITDA</strong> حتى <strong>صافي الربح (Net Profit)</strong> مع زر محاكاة «بعد إنقاذ ميزان».
+            </p>
+            <div className="space-y-1.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 text-[10.5px]">
+              <div className="flex items-center justify-between"><span className="text-sky-300 font-bold">Top Line (المبيعات)</span><span className="font-extrabold text-white">100%</span></div>
+              <div className="h-1.5 w-full rounded-full bg-sky-500" />
+              <div className="flex items-center justify-between pt-1"><span className="text-emerald-300 font-bold">Gross Profit</span><span className="font-extrabold text-white">62%</span></div>
+              <div className="h-1.5 w-2/3 rounded-full bg-emerald-500" />
+              <div className="flex items-center justify-between pt-1"><span className="text-amber-300 font-bold">EBITDA → Net Profit</span><span className="font-extrabold text-emerald-400">19% ↑</span></div>
+              <div className="h-1.5 w-1/3 rounded-full bg-gradient-to-l from-emerald-400 to-amber-300" />
+            </div>
+          </div>
+
+          {/* السلاح 3: مواجهة المورد بضغطة زر */}
+          <div className="rounded-3xl border border-amber-500/35 bg-gradient-to-b from-amber-500/10 to-slate-950 p-6 space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-amber-500/15 px-3 py-2 text-amber-300 font-extrabold text-xs">
+              <Flame className="h-4 w-4" />
+              3. مواجهة المورد بضغطة زر
+            </div>
+            <h3 className="text-lg font-extrabold text-white">اقبض على الزيادات الصامتة واسترد مالك</h3>
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-300">
+              عندما يرفع أي مورد سعر الزيت أو اللحم بنسبة 10% أو 15% دون إشعارك، لا يكتفي ميزان بالتنبيه — بل يجهّز لك <strong>رسالة واتساب رسمية (بالعربية والتركية 🇹🇷)</strong> لإعادة توجيهها للمورد بضغطة زر.
+            </p>
+            <Link
+              href="/demo"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500/15 border border-amber-500/40 py-2.5 text-xs font-extrabold text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition"
+            >
+              جرّب الأسلحة الـ 3 حياً في الديمو ←
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. قسم الألم والتحول (قبل ميزان vs بعد ميزان) */}
+      <section id="pain" className="mx-auto max-w-7xl px-4 py-10 space-y-8">
         <div className="mx-auto max-w-3xl text-center space-y-2.5">
           <span className="text-xs font-extrabold text-rose-400">الحقيقة التي لا يخبرك بها الكاشير</span>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
@@ -243,7 +311,6 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-          {/* بدون ميزان */}
           <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-6 space-y-4">
             <div className="flex items-center gap-2 text-rose-300 font-extrabold text-base">
               <XCircle className="h-5 w-5" />
@@ -257,7 +324,6 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
             </ul>
           </div>
 
-          {/* مع Mizan AI */}
           <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-6 space-y-4">
             <div className="flex items-center gap-2 text-emerald-300 font-extrabold text-base">
               <TrendingUp className="h-5 w-5" />
@@ -265,15 +331,15 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
             </div>
             <ul className="space-y-3 text-xs sm:text-sm text-slate-100">
               <li>• كل ليلة يقسم ميزان كاش اليوم إلى <strong>4 صناديق</strong> لتعرف بالضبط ما هو «ربحك الحر» وما هو «أمانة ممنوع لمسها».</li>
-              <li>• فور تصوير أي فاتورة، يترجمها ويقارن أسعارها بفواتيرك السابقة ويصرخ باللون الأحمر عند أي زيادة سعر.</li>
+              <li>• فور تصوير أي فاتورة، يترجمها ويقارن أسعارها بفواتيرك السابقة ويجهّز رسالة مواجهة للمورد فوراً.</li>
               <li>• قبل عمل أي خصم أو شراء بضاعة جملة، تختبر القرار في <strong>محاكي القرارات</strong> ليرد عليك باللون الأخضر أو الأحمر.</li>
-              <li>• كل صباح إثنين يصلك <strong>تقرير صدمة الإثنين</strong> بأخطر 3 تسريبات لإغلاقها ورفع ربحك الصافي فوراً.</li>
+              <li>• كل صباح إثنين يصلك <strong>تقرير صدمة الإثنين</strong> بأخطر 3 تسريبات لإغلاقها ورفع صافي ربحك فوراً.</li>
             </ul>
           </div>
         </div>
       </section>
 
-      {/* 4. قسم كيف يعمل في 60 ثانية + مساحة الفيديو التعريفي */}
+      {/* 5. كيف يعمل في 60 ثانية */}
       <section id="how" className="border-y border-slate-900 bg-slate-900/40 px-4 py-14">
         <div className="mx-auto max-w-7xl space-y-10">
           <div className="text-center space-y-2">
@@ -291,14 +357,14 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
               },
               {
                 num: "02",
-                title: "أغلق اليوم بـ 30 ثانية (Z-Report)",
-                desc: "أرسل «مبيعات 18500» على واتساب أو من شاشة النبض، فيقسمها المحرك الحتمي إلى 4 صناديق (الأمانات، الإيجار والرواتب، راتبك، والربح الحر).",
-                icon: Wallet,
+                title: "أغلق اليوم برسالة صوتية 5 ثوانٍ",
+                desc: "قل مبيعاتك ومصاريفك بالصوت على واتساب أو أدخلها في شاشة النبض، فيوزّعها المحرك فوراً على الصناديق الـ 4 وشلال الأرباح.",
+                icon: Mic,
               },
               {
                 num: "03",
                 title: "اقطع النزيف وضاعف صافي ربحك",
-                desc: "رادار القتلة الـ 11 ومحاكي القرارات يمنحانك قرارات فورية واضحة لوقف هدر المطبخ وتعديل أسعار التوصيل وحماية سيولتك.",
+                desc: "رادار القتلة الـ 11 ومواجهة المورد ومحاكي القرارات يمنحونك قرارات فورية واضحة لرفع صافي ربحك الحقيقي (Net Profit).",
                 icon: ShieldCheck,
               },
             ].map((s) => {
@@ -318,7 +384,6 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
             })}
           </div>
 
-          {/* بطاقة العرض المرئي / الفيديو التعريفي */}
           <div className="overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-l from-slate-900 via-slate-950 to-slate-900 p-6 sm:p-8">
             <div className="grid items-center gap-6 lg:grid-cols-12">
               <div className="lg:col-span-6 space-y-3">
@@ -330,7 +395,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
                   شاهد لوحة المدير المالي الحية بأرقام مطعم حقيقي قبل أن تشترك
                 </h3>
                 <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
-                  جرّب بنفسك شاشة الصناديق الـ 4، رادار القتلة الـ 11، محاكي فخ الخصم، وارفع صورة فاتورة حقيقية من جوالك الآن لترى النتيجة بعينك.
+                  جرّب بنفسك شلال الأرباح، الصناديق الـ 4، رادار القتلة الـ 11، محاكي فخ الخصم، وارفع صورة فاتورة حقيقية من جوالك الآن لترى النتيجة بعينك.
                 </p>
                 <div className="flex flex-wrap gap-3 pt-1">
                   <Link
@@ -351,7 +416,6 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
                 </div>
               </div>
 
-              {/* معاينة بصرية لمكونات اللوحة */}
               <div className="lg:col-span-6 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4">
                   <Flame className="h-5 w-5 text-rose-400" />
@@ -379,7 +443,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
       </section>
 
-      {/* 5. حاسبة صدمة اليوم الـ 90 التفاعلية */}
+      {/* 6. حاسبة صدمة اليوم الـ 90 */}
       <section id="calculator" className="mx-auto max-w-5xl px-4 py-14">
         <div className="rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
@@ -463,11 +527,11 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
       </section>
 
-      {/* 6. الباقات والاشتراك بالعملة المحلية */}
+      {/* 7. الباقات والاشتراك */}
       <section id="pricing" className="border-t border-slate-900 bg-slate-900/30 px-4 py-14">
         <div className="mx-auto max-w-5xl space-y-8">
           <div className="text-center space-y-2">
-            <span className="text-xs font-extrabold text-emerald-400">تسعير محلي ذكي — أقل من تكلفة وجبتين هدر باليوم</span>
+            <span className="text-xs font-extrabold text-emerald-400">أقل من تكلفة وجبتين هدر باليوم</span>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
               باقات الاشتراك في {country.flag} {country.nameAr}
             </h2>
@@ -481,12 +545,12 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
               <div>
                 <h3 className="text-lg font-extrabold text-white">الباقة الأساسية (فرع واحد)</h3>
                 <p className="mt-3 text-3xl font-extrabold text-white">
-                  {formatMoney(country.pricing.starterLocal, country)}
+                  {country.code === "TR" ? formatMoney(country.pricing.starterLocal, country) : "$39"}
                   <span className="text-xs font-normal text-slate-400"> / شهرياً</span>
                 </p>
                 <ul className="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-300">
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />300 فاتورة شهرياً (ترجمة وفصل ضريبة)</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />بطاقة الصناديق الـ 4 الليلية عبر واتساب</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />المدير المالي الصوتي + بطاقة الصناديق الـ 4</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />عزل صلاحيات حتى 2 موظف كاشير</li>
                 </ul>
               </div>
@@ -494,7 +558,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
                 href={`/billing?country=${country.code}`}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 py-3.5 text-sm font-extrabold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition"
               >
-                اشترك عبر ({country.paymentMethods[0]})
+                {country.code === "TR" ? "اشترك عبر IBAN / FAST أو البطاقة" : "اشترك الآن بالبطاقة أو Apple Pay"}
               </Link>
             </div>
 
@@ -505,12 +569,12 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
                 </span>
                 <h3 className="mt-2 text-lg font-extrabold text-white">الباقة الاحترافية (CFO كامل)</h3>
                 <p className="mt-3 text-3xl font-extrabold text-emerald-400">
-                  {formatMoney(country.pricing.proLocal, country)}
+                  {country.code === "TR" ? formatMoney(country.pricing.proLocal, country) : "$79"}
                   <span className="text-xs font-normal text-slate-400"> / شهرياً</span>
                 </p>
                 <ul className="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-200">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />1,200 فاتورة شهرياً + رادار ارتفاع أسعار الموردين</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />محاكي القرارات «اسأل قبل ما تغلط» غير محدود</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />1,200 فاتورة شهرياً + مواجهة المورد بضغطة زر</li>
+                  <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />شلال الأرباح الكامل + محاكي القرارات غير محدود</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />تقرير صدمة الإثنين الأسبوعي تلقائياً على واتساب</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" />حتى 3 فروع + 10 موظفين معزولي الصلاحيات</li>
                 </ul>
@@ -527,7 +591,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
       </section>
 
-      {/* 7. الأسئلة الشائعة */}
+      {/* 8. الأسئلة الشائعة */}
       <section id="faq" className="mx-auto max-w-3xl px-4 py-14 space-y-6">
         <h2 className="text-center text-2xl sm:text-3xl font-extrabold text-white">أسئلة يطرحها كل صاحب مشروع قبل البداية</h2>
         <div className="space-y-3">
@@ -551,9 +615,9 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
       </section>
 
-      {/* التذييل مع روابط الخصوصية والشروط المطلوبة لـ Meta Ads وGoogle */}
+      {/* التذييل */}
       <footer className="border-t border-slate-900 px-4 py-8 text-center text-xs text-slate-500 space-y-3">
-        <p className="font-bold text-slate-300">Mizan AI — المدير المالي الذكي ورادار حماية الكاش (23 دولة)</p>
+        <p className="font-bold text-slate-300">Mizan AI — المدير المالي الصوتي ورادار حماية الكاش (23 دولة)</p>
         <div className="flex items-center justify-center gap-4 text-slate-400">
           <Link href="/privacy" className="hover:text-emerald-400 underline">سياسة الخصوصية</Link>
           <span>•</span>
@@ -564,27 +628,19 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         <p>جميع الحقوق محفوظة © {new Date().getFullYear()} Kian Solutions</p>
       </footer>
 
-      {/* شريط تحويل سفلي ذكي للجوال: يظهر فقط بعد التمرير للأسفل لتجنب تكرار زر الـ Hero */}
       {showStickyCta && (
         <div className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-800 bg-slate-950/95 p-2.5 backdrop-blur-lg md:hidden">
           <div className="flex gap-2">
-            <Link
-              href="/start"
-              className="flex-1 rounded-xl bg-emerald-500 py-3 text-center text-xs font-extrabold text-slate-950"
-            >
+            <Link href="/start" className="flex-1 rounded-xl bg-emerald-500 py-3 text-center text-xs font-extrabold text-slate-950">
               افتح حسابك مجاناً (14 يوم)
             </Link>
-            <Link
-              href="/demo"
-              className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-bold text-white"
-            >
+            <Link href="/demo" className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-bold text-white">
               الديمو الحي
             </Link>
           </div>
         </div>
       )}
 
-      {/* نافذة الفيديو عند تفعيل PROMO_VIDEO_URL */}
       {showVideoModal && PROMO_VIDEO_URL && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4">
           <div className="w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 p-4 space-y-3">
