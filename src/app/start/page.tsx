@@ -7,6 +7,23 @@ import { createClient } from "@supabase/supabase-js";
 import { ArrowRight, Building2, CheckCircle2, Lock, ShieldCheck, Smartphone } from "lucide-react";
 import { COUNTRY_LIST, getCountryProfile } from "@/config/countries";
 
+const DIAL_CODES: Record<string, string> = {
+  TR: "90", SA: "966", IQ: "964", AE: "971", EG: "20", SY: "963", KW: "965",
+  QA: "974", BH: "973", OM: "968", JO: "962", LB: "961", PS: "970", MA: "212",
+  DZ: "213", TN: "216", LY: "218", YE: "967", SD: "249", MR: "222", SO: "252",
+  DJ: "253", KM: "269",
+};
+
+function normalizeWhatsapp(raw: string, countryCode: string): string {
+  let digits = (raw || "").replace(/\D+/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  const dial = DIAL_CODES[countryCode.toUpperCase()] || "";
+  if (dial && digits.startsWith("0")) return dial + digits.slice(1);
+  if (dial && !digits.startsWith(dial) && digits.length <= 10) return dial + digits;
+  return digits;
+}
+
 function getSupabaseBrowser() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -25,6 +42,7 @@ function StartContent() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
+  const [infoMsg, setInfoMsg] = useState("");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -47,8 +65,7 @@ function StartContent() {
     if (match?.[1]) setCountryCode(match[1].toUpperCase());
 
     if (isSetupOnly) {
-      const sb = getSupabaseBrowser();
-      sb.auth.getSession().then(({ data }) => {
+      getSupabaseBrowser().auth.getSession().then(({ data }) => {
         if (data.session?.access_token) {
           setGoogleToken(data.session.access_token);
           const metaName = data.session.user.user_metadata?.full_name || data.session.user.user_metadata?.name || "";
@@ -59,19 +76,36 @@ function StartContent() {
   }, [isSetupOnly]);
 
   const country = getCountryProfile(countryCode);
+  const dialHint = DIAL_CODES[country.code] || "90";
 
   async function handleGoogleLogin() {
     setGoogleLoading(true);
     setError("");
     try {
-      const sb = getSupabaseBrowser();
-      const { error: oauthErr } = await sb.auth.signInWithOAuth({
+      const { error: oauthErr } = await getSupabaseBrowser().auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
-      if (oauthErr) setError("تعذر بدء الدخول بحساب Google. تأكد من تفعيل Google في إعدادات Supabase.");
+      if (oauthErr) setError("تعذر بدء الدخول بحساب Google. حاول مجدداً.");
     } finally {
       setGoogleLoading(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setError("");
+    setInfoMsg("");
+    if (!email.trim()) {
+      setError("أدخل بريدك الإلكتروني أولاً ثم اضغط «نسيت كلمة المرور».");
+      return;
+    }
+    const { error: resetErr } = await getSupabaseBrowser().auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/start?mode=login`,
+    });
+    if (resetErr) {
+      setError("تعذر إرسال رابط الاستعادة؛ تحقق من صحة البريد الإلكتروني.");
+    } else {
+      setInfoMsg("✅ تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.");
     }
   }
 
@@ -79,9 +113,9 @@ function StartContent() {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setInfoMsg("");
     try {
-      const sb = getSupabaseBrowser();
-      const { data, error: authErr } = await sb.auth.signInWithPassword({
+      const { data, error: authErr } = await getSupabaseBrowser().auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
       });
@@ -122,9 +156,9 @@ function StartContent() {
       monthly_payroll_base: Number(monthlyPayroll || 0),
       owner_monthly_salary: Number(ownerSalary || 0),
       current_cash_reserve: Number(cashReserve || 0),
-      whatsapp_owner_phone: ownerWhatsapp,
+      whatsapp_owner_phone: normalizeWhatsapp(ownerWhatsapp, country.code),
       cashier_name: cashierName,
-      cashier_whatsapp_phone: cashierWhatsapp,
+      cashier_whatsapp_phone: normalizeWhatsapp(cashierWhatsapp, country.code),
     };
 
     try {
@@ -153,8 +187,7 @@ function StartContent() {
         setError(json.detail || json.error || "تعذر إنشاء الحساب.");
         return;
       }
-      const sb = getSupabaseBrowser();
-      await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      await getSupabaseBrowser().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
       router.push(`/dashboard?biz=${json.business_id}`);
     } catch {
       setError("تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.");
@@ -167,15 +200,10 @@ function StartContent() {
     <div className="min-h-screen bg-slate-950 text-slate-100 px-4 py-8">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between gap-3">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <div className="h-9 w-32 overflow-hidden rounded-lg border border-slate-800 bg-[#050b18]">
-              <img src="/logo.jpg" alt="Mizan AI" className="h-full w-full object-cover object-center scale-125" />
-            </div>
+          <Link href="/" className="h-9 w-32 overflow-hidden rounded-lg border border-slate-800 bg-[#050b18]">
+            <img src="/logo.jpg" alt="Mizan AI" className="h-full w-full object-cover object-center scale-125" />
           </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
-          >
+          <Link href="/" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white">
             <ArrowRight className="h-3.5 w-3.5" />
             الرئيسية
           </Link>
@@ -206,20 +234,10 @@ function StartContent() {
               </div>
 
               <div className="mb-6 flex gap-2 rounded-xl bg-slate-950 p-1.5">
-                <button
-                  onClick={() => { setMode("register"); setError(""); }}
-                  className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${
-                    mode === "register" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
-                  }`}
-                >
+                <button onClick={() => { setMode("register"); setError(""); setInfoMsg(""); }} className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${mode === "register" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"}`}>
                   حساب جديد (14 يوماً مجاناً)
                 </button>
-                <button
-                  onClick={() => { setMode("login"); setError(""); }}
-                  className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${
-                    mode === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
-                  }`}
-                >
+                <button onClick={() => { setMode("login"); setError(""); setInfoMsg(""); }} className={`flex-1 rounded-lg py-2.5 text-xs font-extrabold transition ${mode === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"}`}>
                   تسجيل الدخول
                 </button>
               </div>
@@ -232,92 +250,44 @@ function StartContent() {
             </div>
           )}
 
-          {error && (
-            <div className="mb-5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-300">
-              ❌ {error}
-            </div>
-          )}
+          {error && <div className="mb-5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-300">❌ {error}</div>}
+          {infoMsg && <div className="mb-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs font-bold text-emerald-300">{infoMsg}</div>}
 
           {mode === "login" && !googleToken ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <label className="block space-y-1.5 text-xs">
                 <span className="text-slate-300">البريد الإلكتروني</span>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="owner@restaurant.com"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white"
-                />
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="owner@restaurant.com" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white" />
               </label>
               <label className="block space-y-1.5 text-xs">
-                <span className="text-slate-300">كلمة المرور</span>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white"
-                />
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-300">كلمة المرور</span>
+                  <button type="button" onClick={handleForgotPassword} className="text-[11px] font-bold text-emerald-400 hover:underline">
+                    نسيت كلمة المرور؟
+                  </button>
+                </div>
+                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white" />
               </label>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-              >
+              <button type="submit" disabled={loading} className="w-full rounded-xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
                 {loading ? "جاري الدخول..." : "دخول إلى لوحة المدير المالي"}
               </button>
             </form>
           ) : (
             <form onSubmit={handleRegisterOrSetup} className="space-y-5">
               <div className="space-y-3">
-                <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
-                  <Building2 className="h-4 w-4 text-emerald-400" />
-                  1. بيانات حسابك ومشروعك
-                </h2>
+                <h2 className="flex items-center gap-2 text-sm font-extrabold text-white"><Building2 className="h-4 w-4 text-emerald-400" />1. بيانات حسابك ومشروعك</h2>
                 <div className="grid gap-3 sm:grid-cols-2 text-xs">
-                  <label className="space-y-1">
-                    <span className="text-slate-300">اسم المالك</span>
-                    <input
-                      required
-                      value={ownerName}
-                      onChange={(e) => setOwnerName(e.target.value)}
-                      placeholder="مثال: أحمد العلي"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">اسم المشروع / المطعم</span>
-                    <input
-                      required
-                      value={businessName}
-                      onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder="مثال: مطعم الشام"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                    />
-                  </label>
+                  <label className="space-y-1"><span className="text-slate-300">اسم المالك</span><input required value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="مثال: أحمد العلي" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white" /></label>
+                  <label className="space-y-1"><span className="text-slate-300">اسم المشروع / المطعم</span><input required value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="مثال: مطعم الشام" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white" /></label>
                   <label className="space-y-1">
                     <span className="text-slate-300">الدولة والعملة</span>
-                    <select
-                      value={countryCode}
-                      onChange={(e) => setCountryCode(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                    >
-                      {COUNTRY_LIST.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.flag} {c.nameAr} ({c.currencyCode} • ضريبة {c.defaultVatRate}%)
-                        </option>
-                      ))}
+                    <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white">
+                      {COUNTRY_LIST.map((c) => (<option key={c.code} value={c.code}>{c.flag} {c.nameAr} ({c.currencyCode} • ضريبة {c.defaultVatRate}%)</option>))}
                     </select>
                   </label>
                   <label className="space-y-1">
                     <span className="text-slate-300">نوع النشاط</span>
-                    <select
-                      value={businessType}
-                      onChange={(e) => setBusinessType(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                    >
+                    <select value={businessType} onChange={(e) => setBusinessType(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white">
                       <option value="restaurant">مطعم / كافيه / حلويات</option>
                       <option value="retail">متجر / سوبرماركت / تجزئة</option>
                       <option value="clinic">عيادة / مركز تجميل / صيدلية</option>
@@ -326,96 +296,38 @@ function StartContent() {
                   </label>
                   {!googleToken && (
                     <>
-                      <label className="space-y-1">
-                        <span className="text-slate-300">البريد الإلكتروني</span>
-                        <input
-                          type="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="owner@domain.com"
-                          className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                        />
-                      </label>
-                      <label className="space-y-1">
-                        <span className="text-slate-300">كلمة المرور (6 أحرف+)</span>
-                        <input
-                          type="password"
-                          required
-                          minLength={6}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white"
-                        />
-                      </label>
+                      <label className="space-y-1"><span className="text-slate-300">البريد الإلكتروني</span><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="owner@domain.com" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white" /></label>
+                      <label className="space-y-1"><span className="text-slate-300">كلمة المرور (6 أحرف+)</span><input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white" /></label>
                     </>
                   )}
                 </div>
               </div>
 
               <div className="space-y-3 border-t border-slate-800 pt-4">
-                <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
-                  <ShieldCheck className="h-4 w-4 text-amber-400" />
-                  2. المصاريف الشهرية التقريبية بـ ({country.currencyCode}) — قابلة للتعديل لاحقاً
-                </h2>
+                <h2 className="flex items-center gap-2 text-sm font-extrabold text-white"><ShieldCheck className="h-4 w-4 text-amber-400" />2. المصاريف الشهرية التقريبية بـ ({country.currencyCode})</h2>
                 <div className="grid gap-3 sm:grid-cols-3 text-xs">
-                  <label className="space-y-1">
-                    <span className="text-slate-300">الإيجار الشهري</span>
-                    <input type="number" placeholder="0" value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">إجمالي الرواتب</span>
-                    <input type="number" placeholder="0" value={monthlyPayroll} onChange={(e) => setMonthlyPayroll(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">فواتير ثابتة (كهرباء/غاز)</span>
-                    <input type="number" placeholder="0" value={monthlyOverhead} onChange={(e) => setMonthlyOverhead(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">راتبك الشخصي الشهري</span>
-                    <input type="number" placeholder="0" value={ownerSalary} onChange={(e) => setOwnerSalary(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
-                  <label className="space-y-1 sm:col-span-2">
-                    <span className="text-slate-300">الكاش الاحتياطي الحالي بالخزنة</span>
-                    <input type="number" placeholder="0" value={cashReserve} onChange={(e) => setCashReserve(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
+                  <label className="space-y-1"><span className="text-slate-300">الإيجار الشهري</span><input type="number" placeholder="0" value={monthlyRent} onChange={(e) => setMonthlyRent(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+                  <label className="space-y-1"><span className="text-slate-300">إجمالي الرواتب</span><input type="number" placeholder="0" value={monthlyPayroll} onChange={(e) => setMonthlyPayroll(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+                  <label className="space-y-1"><span className="text-slate-300">فواتير ثابتة</span><input type="number" placeholder="0" value={monthlyOverhead} onChange={(e) => setMonthlyOverhead(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+                  <label className="space-y-1"><span className="text-slate-300">راتبك الشخصي الشهري</span><input type="number" placeholder="0" value={ownerSalary} onChange={(e) => setOwnerSalary(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+                  <label className="space-y-1 sm:col-span-2"><span className="text-slate-300">الكاش الاحتياطي بالخزنة</span><input type="number" placeholder="0" value={cashReserve} onChange={(e) => setCashReserve(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
                 </div>
               </div>
 
               <div className="space-y-3 border-t border-slate-800 pt-4">
-                <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
-                  <Smartphone className="h-4 w-4 text-sky-400" />
-                  3. ربط واتساب Mizan CFO وعزل الكاشير (اختياري)
-                </h2>
+                <h2 className="flex items-center gap-2 text-sm font-extrabold text-white"><Smartphone className="h-4 w-4 text-sky-400" />3. ربط واتساب Mizan CFO (نضيف رمز +{dialHint} تلقائياً)</h2>
                 <div className="grid gap-3 sm:grid-cols-3 text-xs">
-                  <label className="space-y-1">
-                    <span className="text-slate-300">واتساب المالك (بالرمز الدولي)</span>
-                    <input value={ownerWhatsapp} onChange={(e) => setOwnerWhatsapp(e.target.value)} placeholder="905XXXXXXXXX" dir="ltr" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">اسم الكاشير</span>
-                    <input value={cashierName} onChange={(e) => setCashierName(e.target.value)} placeholder="مسؤول المشتريات" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-300">واتساب الكاشير (إدخال فقط)</span>
-                    <input value={cashierWhatsapp} onChange={(e) => setCashierWhatsapp(e.target.value)} placeholder="905XXXXXXXXX" dir="ltr" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-                  </label>
+                  <label className="space-y-1"><span className="text-slate-300">واتساب المالك</span><input value={ownerWhatsapp} onChange={(e) => setOwnerWhatsapp(e.target.value)} placeholder={`05... أو ${dialHint}5...`} dir="ltr" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+                  <label className="space-y-1"><span className="text-slate-300">اسم الكاشير (اختياري)</span><input value={cashierName} onChange={(e) => setCashierName(e.target.value)} placeholder="مسؤول المشتريات" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+                  <label className="space-y-1"><span className="text-slate-300">واتساب الكاشير</span><input value={cashierWhatsapp} onChange={(e) => setCashierWhatsapp(e.target.value)} placeholder="إدخال فقط (معزول)" dir="ltr" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-              >
+              <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
                 <CheckCircle2 className="h-5 w-5" />
-                {loading ? "جاري تجهيز حسابك الخاص المشفر..." : "أنشئ منشأتي وافتح لوحة المدير المالي"}
+                {loading ? "جاري تجهيز حسابك المشفر..." : "أنشئ منشأتي وافتح لوحة المدير المالي"}
               </button>
-
-              <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-                <Lock className="h-3.5 w-3.5 text-emerald-400" />
-                بياناتك معزولة بالكامل بحسابك الخاص — لا يراها أحد غيرك.
-              </p>
+              <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400"><Lock className="h-3.5 w-3.5 text-emerald-400" />بياناتك معزولة بالكامل بحسابك الخاص — لا يراها أحد غيرك.</p>
             </form>
           )}
         </div>
@@ -425,9 +337,5 @@ function StartContent() {
 }
 
 export default function StartPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
-      <StartContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<div className="min-h-screen bg-slate-950" />}><StartContent /></Suspense>;
 }

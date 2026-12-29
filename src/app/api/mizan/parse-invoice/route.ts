@@ -10,8 +10,10 @@ export async function POST(request: NextRequest) {
   }
 
   const { apiUrl, secret } = getApiConfig();
+  const endpoint = guard.isDemo ? "/api/v1/invoices/parse-preview" : "/api/v1/invoices/parse";
+
   try {
-    const res = await fetch(`${apiUrl}/api/v1/invoices/parse`, {
+    const res = await fetch(`${apiUrl}${endpoint}`, {
       method: "POST",
       headers: { "x-mizan-secret": secret },
       body: incomingForm,
