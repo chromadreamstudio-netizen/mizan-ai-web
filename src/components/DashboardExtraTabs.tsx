@@ -10,6 +10,13 @@ import { PriceHikeCards } from "./PriceHikeCards";
 import { TruePnlData } from "./ProfitWaterfallCard";
 import { HealthScoreData, RescueStep } from "./ExecutivePulseHero";
 import { CostSlice, TrendPoint } from "./ExecutiveCharts";
+import {
+  CashFlowData,
+  Forecast30dData,
+  PeriodComparisonData,
+  PeriodMeta,
+} from "./CfoStatementsCard";
+import { SpreadsheetImportCard } from "./SpreadsheetImportCard";
 
 export type TabKey = "pulse" | "radar" | "simulator" | "scanner" | "settings";
 
@@ -22,6 +29,7 @@ export interface OverviewData {
     whatsapp_owner_phone: string | null; is_demo: boolean;
   };
   usd_rate: number;
+  period?: "7d" | "30d" | "90d" | "365d";
   daily_envelopes: {
     actual_cash_in: number; gross_sales: number;
     envelopes: {
@@ -50,11 +58,15 @@ export interface OverviewData {
   };
   analytics?: {
     has_activity: boolean;
+    period_meta?: PeriodMeta;
     data_completeness: {
       has_sales: boolean; has_invoices: boolean;
       sales_days_count: number; invoices_count: number; note_ar: string;
     };
     true_pnl: TruePnlData;
+    period_comparison?: PeriodComparisonData;
+    cash_flow_statement?: CashFlowData;
+    forecast_30d?: Forecast30dData;
     health_score: HealthScoreData;
     rescue_plan: RescueStep[];
     daily_trend_30d: TrendPoint[];
@@ -293,9 +305,9 @@ export function SimulatorTab({ currency }: { currency: string }) {
 }
 
 export function ScannerTab({
-  bizId, isDemo, getFreshToken, onRefresh,
+  bizId, currency, isDemo, getFreshToken, onRefresh,
 }: {
-  bizId: string; isDemo: boolean;
+  bizId: string; currency: string; isDemo: boolean;
   getFreshToken: () => Promise<string>; onRefresh: () => Promise<void>;
 }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -333,38 +345,48 @@ export function ScannerTab({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      <form onSubmit={handleUploadInvoice} className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 lg:col-span-5 space-y-5">
-        <div>
-          <h2 className="text-base sm:text-lg font-extrabold text-white">صوّر أو اختر فاتورتك من الاستوديو</h2>
-          <p className="mt-1 text-xs text-slate-400">
-            {isDemo
-              ? "وضع المعاينة التجريبي: تُحلَّل الفاتورة فوراً أمامك ولا تُحفظ في قاعدة البيانات لحماية خصوصيتك."
-              : "يقرؤها Mizan AI، يترجمها للعربية، يفصل الضريبة، ويكشف ارتفاع أسعار الموردين في 8 ثوانٍ."}
-          </p>
-        </div>
-        <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950 p-7 text-center cursor-pointer hover:border-emerald-500/60 transition">
-          <Upload className="h-9 w-9 text-emerald-400" />
-          <span className="mt-3 text-sm font-bold text-white">
-            {selectedFile ? selectedFile.name : "اضغط لاختيار صورة من الاستوديو أو التصوير بالكاميرا"}
-          </span>
-          <input type="file" accept="image/*" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} className="hidden" />
-        </label>
-        <button type="submit" disabled={!selectedFile || parsingInvoice} className="w-full rounded-xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
-          {parsingInvoice ? "جاري القراءة والترجمة..." : "حلّل وترجم الفاتورة الآن"}
-        </button>
-        {parseError && <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200">❌ {parseError}</div>}
-      </form>
+    <div className="space-y-6">
+      <SpreadsheetImportCard
+        bizId={bizId}
+        currency={currency}
+        isDemo={isDemo}
+        getFreshToken={getFreshToken}
+        onRefresh={onRefresh}
+      />
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 lg:col-span-7">
-        {!parseResult ? (
-          <div className="flex h-full flex-col items-center justify-center py-10 text-center text-slate-400">
-            <CheckCircle2 className="h-10 w-10 text-slate-700" />
-            <p className="mt-3 text-sm font-bold text-slate-300">ستظهر هنا بطاقة الفاتورة التنفيذية المترجمة للعربية مع جدول الأصناف والضريبة</p>
+      <div className="grid gap-6 lg:grid-cols-12">
+        <form onSubmit={handleUploadInvoice} className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 lg:col-span-5 space-y-5">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-white">صوّر أو اختر فاتورتك من الاستوديو</h2>
+            <p className="mt-1 text-xs text-slate-400">
+              {isDemo
+                ? "وضع المعاينة التجريبي: تُحلَّل الفاتورة فوراً أمامك ولا تُحفظ في قاعدة البيانات لحماية خصوصيتك."
+                : "يقرؤها Mizan AI، يترجمها للعربية، يفصل الضريبة، ويكشف ارتفاع أسعار الموردين في 8 ثوانٍ."}
+            </p>
           </div>
-        ) : (
-          <InvoiceResultCard result={parseResult} />
-        )}
+          <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950 p-7 text-center cursor-pointer hover:border-emerald-500/60 transition">
+            <Upload className="h-9 w-9 text-emerald-400" />
+            <span className="mt-3 text-sm font-bold text-white">
+              {selectedFile ? selectedFile.name : "اضغط لاختيار صورة من الاستوديو أو التصوير بالكاميرا"}
+            </span>
+            <input type="file" accept="image/*" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} className="hidden" />
+          </label>
+          <button type="submit" disabled={!selectedFile || parsingInvoice} className="w-full rounded-xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
+            {parsingInvoice ? "جاري القراءة والترجمة..." : "حلّل وترجم الفاتورة الآن"}
+          </button>
+          {parseError && <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200">❌ {parseError}</div>}
+        </form>
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 lg:col-span-7">
+          {!parseResult ? (
+            <div className="flex h-full flex-col items-center justify-center py-10 text-center text-slate-400">
+              <CheckCircle2 className="h-10 w-10 text-slate-700" />
+              <p className="mt-3 text-sm font-bold text-slate-300">ستظهر هنا بطاقة الفاتورة التنفيذية المترجمة للعربية مع جدول الأصناف والضريبة</p>
+            </div>
+          ) : (
+            <InvoiceResultCard result={parseResult} />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -438,7 +460,7 @@ export function SettingsTab({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
         <div>
           <h2 className="text-base sm:text-lg font-extrabold text-white">إعدادات {business.name}</h2>
-          <p className="text-xs text-slate-400">أي تعديل يعيد حساب درجة الصحة وشلال الأرباح فوراً</p>
+          <p className="text-xs text-slate-400">أي تعديل يعيد حساب درجة الصحة وشلال الأرباح والتنبؤ فوراً</p>
         </div>
         <a href={waCfoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 px-3 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition">
           <MessageSquare className="h-4 w-4" />

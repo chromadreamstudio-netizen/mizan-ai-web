@@ -34,7 +34,7 @@ export function QuickRecordModal({
   const [savingSale, setSavingSale] = useState(false);
   const [saleSavedMsg, setSaleSavedMsg] = useState("");
 
-  const [expType, setExpType] = useState("owner_drawing");
+  const [expType, setExpType] = useState("cash_cogs");
   const [expAmount, setExpAmount] = useState("");
   const [expDesc, setExpDesc] = useState("");
   const [savingExp, setSavingExp] = useState(false);
@@ -74,7 +74,7 @@ export function QuickRecordModal({
       });
       const json = await res.json();
       if (res.ok && json.saved) {
-        setSaleSavedMsg("✅ تم حفظ إغلاق اليوم وتحديث درجة الصحة وشلال الأرباح!");
+        setSaleSavedMsg("✅ تم حفظ إغلاق اليوم وتحديث درجة الصحة وقوائم الـ CFO!");
         setCashInput("");
         setCardInput("");
         setDeliveryInput("");
@@ -91,7 +91,7 @@ export function QuickRecordModal({
   async function handleSaveExpense(e: React.FormEvent) {
     e.preventDefault();
     if (isDemo) {
-      setExpSavedMsg("ℹ️ هذا حساب تجريبي؛ افتح حسابك المجاني لتسجيل مصاريفك.");
+      setExpSavedMsg("ℹ️ هذا حساب تجريبي؛ افتح حسابك المجاني لتسجيل مشترياتك ومصاريفك.");
       return;
     }
     if (!expAmount || Number(expAmount) <= 0) return;
@@ -111,7 +111,7 @@ export function QuickRecordModal({
       });
       const json = await res.json();
       if (res.ok && json.saved) {
-        setExpSavedMsg(`✅ تم التسجيل ($${json.amount_usd}) وتحديث شلال الأرباح والرادار!`);
+        setExpSavedMsg(`✅ تم التسجيل ($${json.amount_usd}) وتحديث COGS وشلال الأرباح والتنبؤ!`);
         setExpAmount("");
         setExpDesc("");
         await onSaved();
@@ -129,7 +129,7 @@ export function QuickRecordModal({
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <h3 className="text-base font-extrabold text-white">تسجيل سريع — {businessName}</h3>
-            <p className="text-[11px] text-slate-400">يحدّث درجة الصحة وشلال الأرباح والصناديق فور الحفظ</p>
+            <p className="text-[11px] text-slate-400">يحدّث درجة الصحة وشلال الأرباح وبيان التدفق النقدي فوراً</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:text-white">
             <X className="h-5 w-5" />
@@ -149,7 +149,7 @@ export function QuickRecordModal({
             onClick={() => setRecordTab("expense")}
             className={`flex-1 rounded-lg py-2 transition ${recordTab === "expense" ? "bg-amber-500 text-slate-950" : "text-slate-400"}`}
           >
-            🧾 سحب / مصروف طارئ
+            🛒 مشتريات كاش / مصروف
           </button>
         </div>
 
@@ -180,15 +180,16 @@ export function QuickRecordModal({
           </form>
         ) : (
           <form onSubmit={handleSaveExpense} className="space-y-3.5">
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <label className="space-y-1">
                 <span className="text-slate-300">النوع</span>
                 <select value={expType} onChange={(e) => setExpType(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white">
-                  <option value="owner_drawing">سحب شخصي للمالك</option>
-                  <option value="maintenance">صيانة وطوارئ</option>
-                  <option value="marketing">إعلانات وتسويق</option>
-                  <option value="utilities">كهرباء / غاز / ماء</option>
-                  <option value="other">مصروف آخر</option>
+                  <option value="cash_cogs">🛒 مشتريات كاش بدون فاتورة (خضار/لحوم/خامات)</option>
+                  <option value="owner_drawing">👤 سحب شخصي للمالك</option>
+                  <option value="maintenance">🔧 صيانة وطوارئ</option>
+                  <option value="marketing">📣 إعلانات وتسويق</option>
+                  <option value="utilities">⚡ كهرباء / غاز / ماء</option>
+                  <option value="other">🧾 مصروف تشغيلي آخر</option>
                 </select>
               </label>
               <label className="space-y-1">
@@ -196,7 +197,12 @@ export function QuickRecordModal({
                 <input type="number" required placeholder="0" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-white" />
               </label>
             </div>
-            <input value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder="وصف مختصر (اختياري)..." className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-white" />
+            {expType === "cash_cogs" && (
+              <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">
+                ✅ تُضاف تلقائياً إلى تكلفة البضاعة (COGS) في قائمة الدخل دون الحاجة لفاتورة مطبوعة — وبخصوصية تامة.
+              </p>
+            )}
+            <input value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder="وصف مختصر (مثال: خضار يومي من السوق)..." className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-white" />
             <button type="submit" disabled={savingExp} className="w-full rounded-xl bg-amber-500 py-3 text-xs font-extrabold text-slate-950 hover:bg-amber-400 disabled:opacity-50">
               {savingExp ? "جاري التسجيل..." : "سجّل في الخزنة وحدث الأرباح"}
             </button>
@@ -205,7 +211,7 @@ export function QuickRecordModal({
         )}
 
         <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-emerald-200 font-bold">🎙️ تفضّل التحدث بالصوت بدل الكتابة؟</span>
+          <span className="text-emerald-200 font-bold">🎙️ تقدر تسجل مشتريات الكاش بالصوت أيضاً!</span>
           <a href={waCfoUrl} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 font-extrabold text-slate-950">
             واتساب الصوتي
           </a>
@@ -238,22 +244,22 @@ export function QuickGuideModal({
           <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5">
             <p className="flex items-center gap-1.5 font-extrabold text-emerald-300">
               <Mic className="h-4 w-4" />
-              1. المدير المالي الصوتي (Voice-to-CFO)
+              1. المدير المالي الصوتي (حتى للمشتريات بدون فاتورة)
             </p>
             <p className="mt-1">
-              أرسل رسالة صوتية 5 ثوانٍ على واتساب Mizan CFO: «اليوم بعنا 20 ألف كاش و5 آلاف بطاقة وسحبت 1500»، فيسجلها ويرد بالصناديق الـ 4 فوراً!
+              أرسل رسالة صوتية 5 ثوانٍ على واتساب: «اليوم بعنا 20 ألف كاش واشتريت خضار بـ 1800 بدون فاتورة وسحبت 1500»، فيوزّعها تلقائياً في شلال الأرباح!
             </p>
             <a href={waCfoUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-extrabold text-slate-950">
               افتح واتساب Mizan CFO
             </a>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-            <p className="font-extrabold text-sky-300">2. درجة الصحة + شلال الأرباح الحقيقي</p>
-            <p className="mt-1">اضغط علامة (؟) بجانب Top Line أو Gross Profit أو EBITDA لقراءة معناها البسيط، واضغط «التفاصيل» لمراجعة الأرقام المحسوبة من فواتيرك.</p>
+            <p className="font-extrabold text-sky-300">2. تقارير الـ CFO الدورية والتنبؤ لـ 30 يوماً</p>
+            <p className="mt-1">بدّل بين الأسبوعي والشهري والربع سنوي والسنوي لمقارنة أدائك وكشف خطر السيولة قبل موعد الإيجار والضريبة بأسبوعين.</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-            <p className="font-extrabold text-amber-300">3. مواجهة المورد والرسوم البيانية</p>
-            <p className="mt-1">راقب أيامك الرابحة فوق خط التعادل الأحمر، ومن «الرادار» أرسل رسالة جاهزة بالتركية أو العربية لأي مورد رفع سعره.</p>
+            <p className="font-extrabold text-amber-300">3. خصوصية 100% بلا أي ربط ضريبي</p>
+            <p className="mt-1">بياناتك مشفّرة ومعزولة في خزنتك الخاصة؛ لا نربط حسابك بأي جهة ضريبية ولا يرى الكاشير أرباحك.</p>
           </div>
         </div>
         <button type="button" onClick={onClose} className="w-full rounded-xl bg-slate-800 py-3 text-xs font-extrabold text-white">

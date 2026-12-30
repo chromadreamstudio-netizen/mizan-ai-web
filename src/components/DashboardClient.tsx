@@ -4,9 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { ProfitWaterfallCard } from "./ProfitWaterfallCard";
-import { ExecutivePulseHero } from "./ExecutivePulseHero";
-import { ExecutiveCharts } from "./ExecutiveCharts";
+import { PulseTabView } from "./PulseTabView";
 import { MenuProfitXray } from "./MenuProfitXray";
 import { QuickGuideModal, QuickRecordModal } from "./DashboardModals";
 import {
@@ -19,9 +17,8 @@ import {
   TabKey,
 } from "./DashboardExtraTabs";
 import {
-  Activity, Building2, Calculator, Camera, CreditCard, Flame, HelpCircle,
-  LogOut, Mic, Plus, Radar, RefreshCw, Settings, Share2, ShieldAlert,
-  Sparkles, Wallet,
+  Activity, Building2, Calculator, Camera, CreditCard, HelpCircle,
+  LogOut, Plus, Radar, RefreshCw, Settings, Share2, ShieldAlert,
 } from "lucide-react";
 
 const DEMO_BUSINESSES = [
@@ -50,6 +47,7 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
   const [bizId, setBizId] = useState<string>(
     isDemo ? searchParams.get("biz") || DEMO_BUSINESSES[0].id : searchParams.get("biz") || ""
   );
+  const [period, setPeriod] = useState<"7d" | "30d" | "90d" | "365d">("30d");
   const [myBusinesses, setMyBusinesses] = useState<Array<{ id: string; name: string; base_currency: string }>>([]);
   const [authReady, setAuthReady] = useState<boolean>(isDemo);
   const [activeTab, setActiveTab] = useState<TabKey>("pulse");
@@ -98,10 +96,10 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
         const token = await getFreshToken();
         if (token) headers.Authorization = `Bearer ${token}`;
       }
-      const res = await fetch(`/api/mizan/overview?biz=${encodeURIComponent(bizId)}`, {
-        headers,
-        cache: "no-store",
-      });
+      const res = await fetch(
+        `/api/mizan/overview?biz=${encodeURIComponent(bizId)}&period=${period}`,
+        { headers, cache: "no-store" }
+      );
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || "تعذر تحميل بيانات لوحة المدير المالي.");
@@ -114,7 +112,7 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
     } finally {
       setLoading(false);
     }
-  }, [authReady, bizId, isDemo]);
+  }, [authReady, bizId, isDemo, period]);
 
   useEffect(() => { fetchOverview(); }, [fetchOverview]);
 
@@ -134,14 +132,15 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
     const k = data.diagnostic.kpis;
     const pnl = data.analytics?.true_pnl;
     const h = data.analytics?.health_score;
+    const fc = data.analytics?.forecast_30d;
     const summary = [
-      `📊 تقرير المدير المالي — ${data.business.name}`,
+      `📊 تقرير المدير المالي (${data.analytics?.period_meta?.label_ar || "شهري"}) — ${data.business.name}`,
       h && h.score !== null ? `🩺 درجة صحة المشروع: ${h.score}/100 (${h.grade_ar})` : "",
       `💰 المبيعات (Top Line): ${fmtMoney(pnl?.top_line ?? k.gross_sales_local, cur)}`,
       pnl ? `📈 مجمل الربح: ${fmtMoney(pnl.gross_profit, cur)} (${pnl.gross_margin_pct}%) | EBITDA: ${fmtMoney(pnl.ebitda, cur)}` : "",
       pnl ? `🟢 صافي الربح النهائي: ${fmtMoney(pnl.net_profit, cur)}` : "",
+      fc ? `🔮 توقع الكاش خلال 30 يوماً: ${fmtMoney(fc.projected_cash_in_30d, cur)}` : "",
       `🔥 النزيف القابل للاسترداد: ${fmtMoney(k.total_bleeding_local, cur)}`,
-      `⚖️ نقطة التعادل اليومية: ${fmtMoney(k.daily_break_even_local, cur)}`,
     ].filter(Boolean).join("\n");
 
     const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
@@ -159,7 +158,6 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
 
   const currency = data?.business.base_currency || "TRY";
   const kpis = data?.diagnostic.kpis;
-  const env = data?.daily_envelopes.envelopes;
   const analytics = data?.analytics;
   const isFreshAccount = !isDemo && Boolean(data) && (
     analytics ? !analytics.has_activity : Number(kpis?.gross_sales_local || 0) === 0 && (data?.recent_invoices?.length || 0) === 0
@@ -167,10 +165,10 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
   const waCfoUrl = `https://wa.me/${MIZAN_CFO_WHATSAPP}?text=${encodeURIComponent("تقرير")}`;
 
   const navItems: Array<{ id: TabKey; shortLabel: string; label: string; icon: typeof Activity }> = [
-    { id: "pulse", shortLabel: "الأرباح", label: "1. البوصلة والأرباح", icon: Activity },
+    { id: "pulse", shortLabel: "الأرباح", label: "1. البوصلة وقوائم CFO", icon: Activity },
     { id: "radar", shortLabel: "الرادار", label: "2. رادار القتلة الـ 11", icon: Radar },
     { id: "simulator", shortLabel: "التسعير", label: "3. التسعير والمحاكي", icon: Calculator },
-    { id: "scanner", shortLabel: "فاتورة", label: "4. قارئ الفواتير (AI)", icon: Camera },
+    { id: "scanner", shortLabel: "فواتير", label: "4. الفواتير وExcel", icon: Camera },
     { id: "settings", shortLabel: "إعدادات", label: "5. إعدادات المنشأة", icon: Settings },
   ];
 
@@ -265,7 +263,7 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 px-4 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition"
           >
             <Plus className="h-4 w-4" />
-            تسجيل مبيعات / مصروف
+            تسجيل مبيعات / مشتريات كاش
           </button>
         </div>
       </header>
@@ -342,140 +340,21 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
           </div>
         )}
 
-        {data && kpis && env && (
+        {data && (
           <>
-            {isFreshAccount && activeTab === "pulse" && (
-              <div className="mb-6 rounded-3xl border border-emerald-500/35 bg-gradient-to-l from-emerald-500/15 via-slate-900 to-slate-900 p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2 text-emerald-300 font-extrabold text-base sm:text-lg">
-                      <Sparkles className="h-5 w-5" />
-                      مرحباً بك في {data.business.name}!
-                    </div>
-                    <p className="mt-1 text-xs text-slate-300">ابدأ بخطوة واحدة فقط ليظهر شلال أرباحك ودرجة صحة مشروعك فوراً:</p>
-                  </div>
-                  <a href={waCfoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400">
-                    <Mic className="h-4 w-4" />
-                    تحدث بالصوت على واتساب
-                  </a>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3 text-xs">
-                  <button type="button" onClick={() => openQuickRecord("sale")} className="text-right rounded-2xl border border-emerald-500/40 bg-slate-950 p-4 hover:border-emerald-400 transition">
-                    <p className="font-extrabold text-emerald-400">1️⃣ سجّل مبيعات اليوم</p>
-                    <p className="mt-1 text-slate-400">أدخل إغلاق اليوم في 30 ثانية لتوزيع الصناديق الـ 4.</p>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("scanner")} className="text-right rounded-2xl border border-amber-500/40 bg-slate-950 p-4 hover:border-amber-400 transition">
-                    <p className="font-extrabold text-amber-300">2️⃣ ارفع أول فاتورة مورد</p>
-                    <p className="mt-1 text-slate-400">تُترجم وتُفصل ضريبتها وتدخل في تكلفة COGS فوراً.</p>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("simulator")} className="text-right rounded-2xl border border-sky-500/40 bg-slate-950 p-4 hover:border-sky-400 transition">
-                    <p className="font-extrabold text-sky-300">3️⃣ افحص تسعير أصنافك</p>
-                    <p className="mt-1 text-slate-400">اكشف خسارة تطبيقات التوصيل والخصومات في ثوانٍ.</p>
-                  </button>
-                </div>
-              </div>
-            )}
-
             {activeTab === "pulse" && (
-              <div className="space-y-6">
-                <ExecutivePulseHero
-                  businessName={data.business.name}
-                  currency={currency}
-                  health={analytics?.health_score}
-                  rescuePlan={analytics?.rescue_plan}
-                  completenessNote={analytics?.data_completeness?.note_ar}
-                  onNavigateTab={(t) => setActiveTab(t)}
-                />
-
-                <ProfitWaterfallCard
-                  currency={currency}
-                  periodDays={data.diagnostic.period_days}
-                  isFreshAccount={isFreshAccount}
-                  truePnl={analytics?.true_pnl}
-                  business={data.business}
-                  kpis={kpis}
-                />
-
-                {!isFreshAccount && (
-                  <ExecutiveCharts
-                    currency={currency}
-                    trend={analytics?.daily_trend_30d}
-                    breakdown={analytics?.cost_breakdown}
-                  />
-                )}
-
-                <div className="grid gap-6 lg:grid-cols-12">
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 lg:col-span-8 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                      <div>
-                        <h2 className="text-base sm:text-lg font-extrabold text-white">توزيع كاش الليلة (الصناديق الـ 4)</h2>
-                        <p className="text-xs text-slate-400">
-                          {isFreshAccount ? "بانتظار تسجيل أول يوم مبيعات" : `مبني على آخر إغلاق (${fmtMoney(data.daily_envelopes.actual_cash_in, currency)})`}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openQuickRecord("sale")}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition print:hidden"
-                      >
-                        <Wallet className="h-3.5 w-3.5" />
-                        + تسجيل إغلاق اليوم
-                      </button>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 space-y-1">
-                        <p className="text-xs font-bold text-rose-300">🔴 {env.trust_vault.label_ar}</p>
-                        <p className="text-lg font-extrabold text-rose-200">{fmtMoney(env.trust_vault.amount, currency)}</p>
-                        <p className="text-[11px] text-slate-300">ضريبة: {fmtMoney(env.trust_vault.breakdown.vat, currency)} • موردين: {fmtMoney(env.trust_vault.breakdown.suppliers_cogs, currency)}</p>
-                      </div>
-                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-1">
-                        <p className="text-xs font-bold text-amber-300">🟡 {env.fixed_bills_piggybank.label_ar}</p>
-                        <p className="text-lg font-extrabold text-amber-200">{fmtMoney(env.fixed_bills_piggybank.amount, currency)}</p>
-                        <p className="text-[11px] text-slate-300">يشمل العمالة المخفية ({fmtMoney(kpis.hidden_labor_iceberg_local, currency)}/شهر)</p>
-                      </div>
-                      <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 space-y-1">
-                        <p className="text-xs font-bold text-sky-300">🔵 {env.owner_and_emergency.label_ar}</p>
-                        <p className="text-lg font-extrabold text-sky-200">{fmtMoney(env.owner_and_emergency.amount, currency)}</p>
-                        <p className="text-[11px] text-slate-300">راتبك المعتمد + 5% احتياطي طوارئ</p>
-                      </div>
-                      <div className={`rounded-xl border p-3.5 space-y-1 ${isFreshAccount ? "border-slate-700 bg-slate-950" : env.true_free_profit.amount >= 0 ? "border-emerald-500/40 bg-emerald-500/15" : "border-rose-500 bg-rose-600/20"}`}>
-                        <p className="text-xs font-extrabold text-white">
-                          {isFreshAccount ? "⏳ بانتظار مبيعات اليوم" : env.true_free_profit.amount >= 0 ? "🟢 الربح الصافي الحر اليوم" : "🚨 عجز نقدي يومي حقيقي!"}
-                        </p>
-                        <p className={`text-lg font-extrabold ${isFreshAccount ? "text-slate-400" : env.true_free_profit.amount >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                          {isFreshAccount ? `0 ${currency}` : fmtMoney(env.true_free_profit.amount, currency)}
-                        </p>
-                        <p className="text-[11px] text-slate-300">المبلغ الوحيد الحر بعد تغطية كل الالتزامات</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 lg:col-span-4">
-                    <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[11px] text-rose-200">النزيف القابل للاسترداد</p>
-                        <Flame className="h-4 w-4 text-rose-400" />
-                      </div>
-                      <p className="mt-1 text-lg font-extrabold text-rose-300">{fmtMoney(kpis.total_bleeding_local, currency)}</p>
-                      <p className="text-[11px] text-rose-200/80">≈ ${kpis.total_bleeding_usd.toLocaleString("en-US")}</p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                      <p className="text-[11px] text-slate-400">نقطة التعادل اليومية</p>
-                      <p className="mt-1 text-lg font-extrabold text-amber-300">{fmtMoney(kpis.daily_break_even_local, currency)}</p>
-                      <p className="text-[11px] text-slate-400">متوسطك: {fmtMoney(kpis.avg_daily_sales_local, currency)}</p>
-                    </div>
-                    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 col-span-2 lg:col-span-1">
-                      <p className="text-[11px] text-slate-400">أيام الأمان النقدي ونسب الكفاءة</p>
-                      <div className="mt-1 flex items-baseline justify-between gap-2">
-                        <p className={`text-lg font-extrabold ${kpis.cash_runway_days < 30 ? "text-rose-400" : "text-emerald-400"}`}>
-                          {kpis.cash_runway_days} يوماً
-                        </p>
-                        <p className="text-[11px] text-slate-300">إيجار {kpis.rent_ratio_pct}% • أساسي {kpis.prime_cost_pct}%</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <PulseTabView
+                data={data}
+                currency={currency}
+                isFreshAccount={isFreshAccount}
+                period={period}
+                setPeriod={setPeriod}
+                loading={loading}
+                waCfoUrl={waCfoUrl}
+                onNavigateTab={(t) => setActiveTab(t)}
+                onOpenQuickRecord={openQuickRecord}
+                onPrintPdf={handleShareOrPrintReport}
+              />
             )}
 
             {activeTab === "radar" && (
@@ -500,13 +379,8 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
                     🧮 محاكي الخصم وشراء الجملة
                   </button>
                 </div>
-
                 {simSubTab === "xray" ? (
-                  <MenuProfitXray
-                    currency={currency}
-                    vatRate={data.business.vat_rate}
-                    countryCode={data.business.country_code}
-                  />
+                  <MenuProfitXray currency={currency} vatRate={data.business.vat_rate} countryCode={data.business.country_code} />
                 ) : (
                   <SimulatorTab currency={currency} />
                 )}
@@ -514,7 +388,7 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
             )}
 
             {activeTab === "scanner" && (
-              <ScannerTab bizId={bizId} isDemo={isDemo} getFreshToken={getFreshToken} onRefresh={fetchOverview} />
+              <ScannerTab bizId={bizId} currency={currency} isDemo={isDemo} getFreshToken={getFreshToken} onRefresh={fetchOverview} />
             )}
             {activeTab === "settings" && (
               <SettingsTab business={data.business} currency={currency} isDemo={isDemo} waCfoUrl={waCfoUrl} getFreshToken={getFreshToken} onRefresh={fetchOverview} />
