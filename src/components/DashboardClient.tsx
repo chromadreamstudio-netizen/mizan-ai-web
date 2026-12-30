@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { ProfitWaterfallCard } from "./ProfitWaterfallCard";
 import { ExecutivePulseHero } from "./ExecutivePulseHero";
 import { ExecutiveCharts } from "./ExecutiveCharts";
+import { MenuProfitXray } from "./MenuProfitXray";
 import { QuickGuideModal, QuickRecordModal } from "./DashboardModals";
 import {
   fmtMoney,
@@ -52,6 +53,7 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
   const [myBusinesses, setMyBusinesses] = useState<Array<{ id: string; name: string; base_currency: string }>>([]);
   const [authReady, setAuthReady] = useState<boolean>(isDemo);
   const [activeTab, setActiveTab] = useState<TabKey>("pulse");
+  const [simSubTab, setSimSubTab] = useState<"xray" | "decision">("xray");
   const [showGuide, setShowGuide] = useState<boolean>(false);
   const [showRecordModal, setShowRecordModal] = useState<boolean>(false);
   const [recordTab, setRecordTab] = useState<"sale" | "expense">("sale");
@@ -167,7 +169,7 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
   const navItems: Array<{ id: TabKey; shortLabel: string; label: string; icon: typeof Activity }> = [
     { id: "pulse", shortLabel: "الأرباح", label: "1. البوصلة والأرباح", icon: Activity },
     { id: "radar", shortLabel: "الرادار", label: "2. رادار القتلة الـ 11", icon: Radar },
-    { id: "simulator", shortLabel: "المحاكي", label: "3. محاكي القرارات", icon: Calculator },
+    { id: "simulator", shortLabel: "التسعير", label: "3. التسعير والمحاكي", icon: Calculator },
     { id: "scanner", shortLabel: "فاتورة", label: "4. قارئ الفواتير (AI)", icon: Camera },
     { id: "settings", shortLabel: "إعدادات", label: "5. إعدادات المنشأة", icon: Settings },
   ];
@@ -367,8 +369,8 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
                     <p className="mt-1 text-slate-400">تُترجم وتُفصل ضريبتها وتدخل في تكلفة COGS فوراً.</p>
                   </button>
                   <button type="button" onClick={() => setActiveTab("simulator")} className="text-right rounded-2xl border border-sky-500/40 bg-slate-950 p-4 hover:border-sky-400 transition">
-                    <p className="font-extrabold text-sky-300">3️⃣ اختبر محاكي القرارات</p>
-                    <p className="mt-1 text-slate-400">اعرف أثر أي خصم أو صفقة جملة قبل أن تخسر كاشك.</p>
+                    <p className="font-extrabold text-sky-300">3️⃣ افحص تسعير أصنافك</p>
+                    <p className="mt-1 text-slate-400">اكشف خسارة تطبيقات التوصيل والخصومات في ثوانٍ.</p>
                   </button>
                 </div>
               </div>
@@ -479,7 +481,38 @@ export function DashboardClient({ mode = "live" }: { mode?: "live" | "demo" }) {
             {activeTab === "radar" && (
               <RadarTab data={data} currency={currency} isDemo={isDemo} bizId={bizId} getFreshToken={getFreshToken} onRefresh={fetchOverview} />
             )}
-            {activeTab === "simulator" && <SimulatorTab currency={currency} />}
+
+            {activeTab === "simulator" && (
+              <div className="space-y-5">
+                <div className="inline-flex rounded-2xl border border-slate-800 bg-slate-900 p-1 text-xs font-extrabold">
+                  <button
+                    type="button"
+                    onClick={() => setSimSubTab("xray")}
+                    className={`rounded-xl px-4 py-2 transition ${simSubTab === "xray" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white"}`}
+                  >
+                    🔬 أشعة إكس لتسعير الصنف والتوصيل
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimSubTab("decision")}
+                    className={`rounded-xl px-4 py-2 transition ${simSubTab === "decision" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white"}`}
+                  >
+                    🧮 محاكي الخصم وشراء الجملة
+                  </button>
+                </div>
+
+                {simSubTab === "xray" ? (
+                  <MenuProfitXray
+                    currency={currency}
+                    vatRate={data.business.vat_rate}
+                    countryCode={data.business.country_code}
+                  />
+                ) : (
+                  <SimulatorTab currency={currency} />
+                )}
+              </div>
+            )}
+
             {activeTab === "scanner" && (
               <ScannerTab bizId={bizId} isDemo={isDemo} getFreshToken={getFreshToken} onRefresh={fetchOverview} />
             )}
