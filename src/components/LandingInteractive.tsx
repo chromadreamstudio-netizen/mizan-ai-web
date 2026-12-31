@@ -1,5 +1,6 @@
 "use client";
 
+import { LandingLeadMagnetSection } from "./LandingLeadMagnetSection";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -88,6 +89,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
           </Link>
 
           <nav className="hidden lg:flex items-center gap-6 text-xs font-bold text-slate-300">
+            <Link href="/xray" className="font-extrabold text-emerald-400 hover:text-emerald-300 transition">🔬 فحص مجاني</Link>
             <a href="#pain" className="hover:text-emerald-400 transition">لماذا تخسر؟</a>
             <a href="#weapons" className="hover:text-emerald-400 transition">شلال الأرباح والصوت</a>
             <a href="#how" className="hover:text-emerald-400 transition">كيف يعمل؟</a>
@@ -130,6 +132,7 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
         </div>
 
         <div className="flex lg:hidden gap-2 overflow-x-auto border-t border-slate-900 px-3 py-2 text-[11px] font-bold text-slate-300">
+          <Link href="/xray" className="shrink-0 rounded-lg bg-amber-500/15 border border-amber-500/40 px-3 py-1 text-amber-300 font-extrabold">🔬 فحص التوصيل مجاناً</Link>
           <a href="#weapons" className="shrink-0 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-emerald-300">🎙️ واتساب الصوتي</a>
           <a href="#pain" className="shrink-0 rounded-lg bg-slate-900 px-3 py-1">لماذا تخسر؟</a>
           <a href="#calculator" className="shrink-0 rounded-lg bg-slate-900 px-3 py-1">احسب نزيفك</a>
@@ -230,6 +233,8 @@ export function LandingInteractive({ initialCountryCode }: { initialCountryCode:
       </section>
 
       {/* 3. قسم الأسلحة الـ 3 التي لا تُقهر (Voice-to-CFO + شلال الأرباح + مواجهة المورد) */}
+      <LandingLeadMagnetSection countryNameAr={country.nameAr} vatRate={country.defaultVatRate} />
+
       <section id="weapons" className="mx-auto max-w-7xl px-4 py-14 space-y-8">
         <div className="mx-auto max-w-3xl text-center space-y-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-extrabold text-emerald-300">

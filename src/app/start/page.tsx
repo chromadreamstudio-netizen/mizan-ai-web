@@ -402,7 +402,7 @@ function StartContent() {
                   </div>
                   <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
                     <Lock className="h-3.5 w-3.5 text-emerald-400" />
-                    بياناتك مشفّرة ومعزولة بالكامل — لا يراها أحد غيرك.
+                    درع الخصوصية 100%: بياناتك مشفّرة ومعزولة ولا ترتبط بأي جهة ضريبية — لا يراها أحد غيرك.
                   </p>
                 </div>
               )}
